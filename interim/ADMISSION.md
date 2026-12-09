@@ -1,6 +1,7 @@
 # Sim Hours Admission Results (`interim/ADMISSION.md`)
 
 - **Assignment:** `Week 1 Interim: A World Where Routing Fails` (`affffb83-53dd-4ce0-b6fb-3ee1252be91c`)
+- **Sim Hours Submission ID:** `8738ba9c-8074-4565-a53e-7c464989b8c5` (`attempt: 1`, `submitted_at: 2026-12-09T14:56:29Z`, `late: false`)
 - **World ID:** `software/afekadu235-copperline-router` (`version: 1.0.0`, domain: `software`, 8 components)
 - **World Hash:** `sha256:d22fc3f54ab7178d634c9c5be0ee4104d6d32ab8d6f1547c2e099806e6688914`
 - **Project Checklist Status:** **6 / 6 GREEN** (`can_submit: true`)
