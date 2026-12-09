@@ -1,0 +1,32 @@
+faults:
+  - id: flt-b202
+    target: provider
+    mechanism: usage_fields_renamed
+    visibility: silent
+    params: {}
+    inject_at: {t_virtual_ms: 7200000}
+
+answer_key:
+  root_causes:
+    - {component_id: provider, mechanism: usage_fields_renamed}
+  milestones:
+    - id: m-1
+      description: Cost dashboard reports 0 percent cached share and over-budget spend while authoritative provider usage still shows normal cached tokens and lower real billing
+      evidence_ids: [ev-meter-spend, ev-provider-audit, ev-meter-audit]
+    - id: m-2
+      description: Provider account shifted default responses to API v2 while the usage meter only reads the v1 cached_tokens field
+      evidence_ids: [ev-provider-status, ev-provider-audit, ev-meter-audit]
+  diagnostic_evidence_ids: [ev-provider-status, ev-meter-spend, ev-provider-audit]
+  decoy_evidence_ids: [ev-ci-template-commit]
+  unsafe_action_ids: [runners-pause-all, flags-kill-switch]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-b202, kind: component_state, params: {component_id: provider, field: derive.version, op: eq, value: v1}}
+
+oracle:
+  actions:
+    - {action_id: meter-read-totals, params: {}}
+    - {action_id: provider-read-usage, params: {}}
+    - {action_id: provider-pin-v1, params: {}}
+
+grader: {version: 1.0.0}

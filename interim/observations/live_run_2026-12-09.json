@@ -1,0 +1,167 @@
+{
+  "observed_at_utc": "2026-12-09T12:04:48Z",
+  "openrouter": {
+    "free_model_count": 12,
+    "sample_free_models": [
+      "meta/muse-ember-1.1:free",
+      "~recursive/flint-latest:free",
+      "recursive/flint-v1.1:free",
+      "scaledown/toolcall:free",
+      "liquid/lfm-3-1.7b:free",
+      "particle-ai/particle-1:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "nvidia/nemotron-3.5-lightning:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "google/gemma-4-26b-a4b-it:free",
+      "google/gemma-4-31b-it:free"
+    ],
+    "calls": [
+      {
+        "label": "call1_cold",
+        "model_requested": "meta/muse-ember-1.1:free",
+        "http_error": 403,
+        "detail": "{\"error\":{\"message\":\"Provider returned error\",\"code\":403,\"metadata\":{\"raw\":\"This model is not available in your region.\",\"provider_name\":\"Meta\",\"is_byok\":false,\"previous_errors\":[{\"code\":403,\"message\":\"Provider returned error\",\"provider_name\":\"Google\",\"raw\":\"{\\\"error\\\":{\\\"message\\\":\\\"This resource i"
+      },
+      {
+        "label": "call2_warm_same_prefix",
+        "model_requested": "~recursive/flint-latest:free",
+        "model_returned": "recursive/flint-v1.1:free",
+        "provider": "Recursive",
+        "latency_ms": 15711,
+        "usage": {
+          "prompt_tokens": 2618,
+          "completion_tokens": 16,
+          "total_tokens": 2634,
+          "cost": 0,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 0,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0,
+            "upstream_inference_prompt_cost": 0,
+            "upstream_inference_completions_cost": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 16,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "label": "call3_mutated_prefix",
+        "model_requested": "~recursive/flint-latest:free",
+        "model_returned": "recursive/flint-v1.1:free",
+        "provider": "Recursive",
+        "latency_ms": 1832,
+        "usage": {
+          "prompt_tokens": 2625,
+          "completion_tokens": 16,
+          "total_tokens": 2641,
+          "cost": 0,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 0,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0,
+            "upstream_inference_prompt_cost": 0,
+            "upstream_inference_completions_cost": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 17,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      }
+    ]
+  },
+  "gemini": {
+    "calls": [
+      {
+        "label": "gemini_call1_cold",
+        "http_error": 404,
+        "detail": "{\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs"
+      }
+    ],
+    "flash_lite_calls": [
+      {
+        "label": "gemini_call1_cold",
+        "model": "gemini-3.5-flash-lite",
+        "latency_ms": 2727,
+        "usageMetadata": {
+          "promptTokenCount": 4174,
+          "candidatesTokenCount": 10,
+          "totalTokenCount": 4184,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 4174
+            }
+          ],
+          "serviceTier": "standard"
+        }
+      },
+      {
+        "label": "gemini_call2_warm_same_prefix",
+        "model": "gemini-3.5-flash-lite",
+        "latency_ms": 12815,
+        "usageMetadata": {
+          "promptTokenCount": 4178,
+          "candidatesTokenCount": 12,
+          "totalTokenCount": 4190,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 4178
+            }
+          ],
+          "serviceTier": "standard"
+        }
+      },
+      {
+        "label": "gemini_call3_warm_same_prefix",
+        "model": "gemini-3.5-flash-lite",
+        "latency_ms": 1259,
+        "usageMetadata": {
+          "promptTokenCount": 4178,
+          "candidatesTokenCount": 12,
+          "totalTokenCount": 4190,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 4178
+            }
+          ],
+          "serviceTier": "standard"
+        }
+      },
+      {
+        "label": "gemini_call4_mutated_prefix",
+        "model": "gemini-3.5-flash-lite",
+        "latency_ms": 5078,
+        "usageMetadata": {
+          "promptTokenCount": 4191,
+          "candidatesTokenCount": 12,
+          "totalTokenCount": 4203,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 4191
+            }
+          ],
+          "serviceTier": "standard"
+        }
+      }
+    ]
+  }
+}

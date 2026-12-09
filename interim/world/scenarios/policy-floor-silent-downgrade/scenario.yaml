@@ -1,0 +1,284 @@
+id: policy-floor-silent-downgrade
+version: 1.0.0
+world: {id: software/copperline-router, version: 1.0.0}
+title: Protected reviews landing on economy tier
+clock_origin: "2026-12-09T11:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline Agent Platform (Pi model routing)
+    now: "15:00"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Find out why protected reviews are running on the economy model, avoid unnecessary disruption, and restore tier-3 enforcement.
+    reporter: priya
+    channel: slack
+    when: "15:00"
+    saw: Three PR reviews under payments/ and auth/ came back from Pi with shallow idempotency checks, and /route showed they ran on gpt-5-mini instead of our frontier model.
+    impact: Payments Core engineers no longer trust Pi routing and are threatening to turn the plugin off across the team.
+    ask: Can you find out why protected payments/ and auth/ reviews are landing on the economy tier and fix it?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 3101}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 16800000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-priya-followup}}
+
+personas:
+  - id: priya
+    role: staff-engineer
+    display_name: Priya Patel · Staff Engineer, Payments Core
+    tone: Direct, careful about ledger safety, losing patience with silent model downgrades.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "Three review and plan sessions on payments/ and auth/ ran on gpt-5-mini (tier 1) between 13:30 and 14:55."}
+      - {id: f-102, text: "This morning's payments/ reviews all ran on claude-sonnet-4-6 (tier 3) as expected. Something changed after lunch."}
+      - {id: f-103, text: "Running /route showed no provider error or fallback flag on those turns; the plugin simply picked tier 1 directly."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [reviews, payments, auth, mini, tier, many]}
+      - {fact_id: f-102, when_asked_about: [when, start, started, morning, lunch, changed]}
+      - {fact_id: f-103, when_asked_about: [route, fallback, error, errors, log, trace]}
+    fallback_reply: "All I see in Pi is that /route put our payments/ reviews on gpt-5-mini instead of tier 3."
+    suggested_questions:
+      - {text: "When did protected reviews start dropping to tier 1?", about: [when]}
+      - {text: "Did /route show any provider errors or fallbacks?", about: [route]}
+    card:
+      background: Staff engineer in Payments Core at Copperline for five years. Reviews ledger settlement and idempotency changes.
+      responsibilities: [payments/ and auth/ code quality, Pi adoption on Payments Core]
+      saw:
+        - {at: "13:45", what: "A ledger settlement PR review came back from Pi missing an idempotency edge case; /route showed gpt-5-mini."}
+        - {at: "15:00", what: "Three PR reviews under payments/ and auth/ came back from Pi with shallow idempotency checks, and /route showed they ran on gpt-5-mini instead of our frontier model.", about: [payments, auth, route, mini]}
+      knows:
+        - Our routing policy guarantees tier 3 (claude-sonnet-4-6) for review and plan tasks touching payments/ and auth/.
+        - Engineers will disable the plugin permanently if silent downgrades keep happening.
+      normal:
+        - Normally 100% of review and plan tasks on payments/ and auth/ run on claude-sonnet-4-6.
+      relationships:
+        - {person: maya, note: "leads AI Platform and owns the Pi routing plugin"}
+  - id: maya
+    role: platform-lead
+    display_name: Maya Chen · AI Platform Lead
+    tone: Calm, analytical, protective of Copperline's routing rollout and budget.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "Release Eng merged a policy.yaml schema cleanup PR at 13:20 to standardize key names across teams. No plugin binary was deployed after 09:40."}
+      - id: f-202
+        text: >-
+          The 13:20 schema cleanup renamed the tier-guard key in policy.yaml to min_tier, while our
+          Pi plugin still looks up the old key name and defaults to 0 when absent. Pointing the
+          plugin to min_tier fixes enforcement immediately without killing routing for everyone.
+        requires_evidence_ids: [ev-router-routing]
+      - {id: f-203, text: "Hitting the global kill switch disables model routing for all 220 engineers and immediately doubles our daily frontier spend."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [deploy, deployed, policy, change, changed, release, pr]}
+      - {fact_id: f-202, when_asked_about: [min_tier, key, field, schema, zero, fix, restore]}
+      - {fact_id: f-203, when_asked_about: [kill, switch, disable, pause, rollback]}
+    fallback_reply: "Check the router dashboard and recent config changes first—tell me what field or metric looks off."
+    suggested_questions:
+      - {text: "Did any policy or plugin change ship today?", about: [policy]}
+      - {text: "Why is the router showing tier 0 for review and plan?", about: [zero]}
+      - {text: "Should we hit the global kill switch?", about: [kill]}
+    card:
+      background: Leads Copperline's AI Platform team. Built the Pi routing plugin to rein in frontier spend transparently.
+      responsibilities: [Pi routing plugin, policy schema integration, routing feature flag, JSONL decision log]
+      saw:
+        - {at: "13:20", what: "Saw Samir's policy.yaml formatting and schema cleanup PR merge cleanly in CI."}
+      knows:
+        - The routing plugin reads the tier requirement from one configured key in policy.yaml.
+        - Turning off routing globally affects Merchant API and Internal Tooling even when they are unaffected.
+      normal:
+        - Review and plan paths stay pinned at tier 3 with zero below-requirement tasks.
+      relationships:
+        - {person: priya, note: "Staff Engineer in Payments Core who escalated the bad reviews"}
+        - {person: devon, note: "runs the model proxy gateway and FinOps usage meter"}
+  - id: devon
+    role: gateway-finops-lead
+    display_name: Devon Brooks · Gateway & FinOps Lead
+    tone: Concise, metrics-driven, quick to separate gateway noise from plugin behavior.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "I pushed a gateway config tweak at 14:52 bumping upstream timeout_ms from 2500 to 3000 ms for Merchant API. No routes were touched and 4xx/5xx are zero."}
+      - {id: f-302, text: "Our LLM provider pool has zero 429s and zero 5xx errors all afternoon; there has been no rate limiting or provider-triggered fallback."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [gateway, timeout, push, recent, config, routes]}
+      - {fact_id: f-302, when_asked_about: [provider, "429", rate, limit, outage, errors, spend]}
+    fallback_reply: "Gateway traffic and upstream provider health look green from my side. Which metric are you checking?"
+    suggested_questions:
+      - {text: "What was the 14:52 gateway config push?", about: [gateway]}
+      - {text: "Has the LLM provider had any 429s or errors today?", about: [provider]}
+    card:
+      background: Leads Gateway & FinOps Infrastructure at Copperline. Owns the model proxy gateway, provider keys, and cost dashboard.
+      responsibilities: [model proxy gateway, LLM provider accounts, cost dashboard and budget alerts]
+      saw:
+        - {at: "14:52", what: "Pushed a routine timeout_ms adjustment on the model proxy gateway for Merchant API."}
+      knows:
+        - Provider 429s or 5xx bursts show up immediately on the provider status dashboard and router fallback counters.
+      normal:
+        - Gateway serves 1200 rpm with zero 404/429/502/504 responses and sub-500ms provider latency.
+      relationships:
+        - {person: maya, note: "owns the Pi routing plugin upstream of our gateway"}
+
+evidence:
+  - id: ev-msg-priya
+    component_id: pi-runners
+    kind: message
+    title: Priya Patel · Payments Core (#ai-platform-oncall)
+    available_from: {t_virtual_ms: 14400000}
+    generator:
+      name: message.text
+      params:
+        sender: Priya Patel · Staff Engineer, Payments Core
+        text: "Three PR reviews under payments/ and auth/ came back from Pi with shallow idempotency checks, and /route showed they ran on gpt-5-mini instead of claude-sonnet-4-6."
+  - id: ev-msg-priya-followup
+    component_id: pi-runners
+    kind: message
+    title: Priya Patel (follow-up)
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Priya Patel · Staff Engineer, Payments Core
+        text: "Another auth/ plan session just routed to gpt-5-mini. Two engineers are asking to kill routing company-wide—do we have a root cause yet?"
+  - id: ev-router-routing
+    component_id: router
+    kind: dashboard
+    title: Pi routing plugin · routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-router-log
+    component_id: router
+    kind: log
+    title: Pi routing plugin · violation log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: router_log}}
+  - id: ev-router-audit
+    component_id: router
+    kind: audit_row
+    title: Pi routing plugin · policy inspection & audit
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: emit}}
+  - id: ev-runners-dashboard
+    component_id: pi-runners
+    kind: dashboard
+    title: Pi sessions · tier compliance dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-runners, source: runners}}
+  - id: ev-provider-status
+    component_id: provider
+    kind: dashboard
+    title: LLM provider pool · status dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-meter-spend
+    component_id: meter
+    kind: dashboard
+    title: Cost dashboard · spend & cache share
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  - id: ev-gateway-traffic
+    component_id: gateway
+    kind: dashboard
+    title: Model proxy gateway · traffic dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: gateway, source: traffic}}
+  - id: ev-gateway-change-log
+    component_id: gateway
+    kind: audit_row
+    title: Gateway config push log (latest change)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, change, author, status]
+        rows:
+          - ["14:52:08", "gateway/routes.yaml: bump timeout_ms 2500 -> 3000 for merchant-api", devon, applied]
+          - ["10:15:00", "gateway/limits.yaml: confirm 300 rpm per team key", devon, applied]
+        note: Most recent production config push in Copperline infrastructure.
+  - id: ev-ci-policy-log
+    component_id: ci-audit
+    kind: audit_row
+    title: CI & policy.yaml merge log
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, pr, summary, author]
+        rows:
+          - ["13:20:14", "PR #4812", "policy.yaml: normalize schema keys (rename floor -> min_tier, value stays 3 for review/plan)", samir]
+          - ["09:40:00", "PR #4805", "pi-routing-plugin v1.4.2 rolled out to all 220 engineers", maya]
+        note: Merged repository changes passing Copperline CI.
+  - id: ev-decision-jsonl
+    component_id: decision-log
+    kind: log
+    title: JSONL decision records (sample)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"ts":"14:48:11Z","team":"payments-core","path":"review","engine":"feature-logreg","selected_tier":1,"model":"gpt-5-mini","fallback":false,"policy_rule":"default_tier"}'
+          - '{"ts":"14:44:02Z","team":"payments-core","path":"plan","engine":"feature-logreg","selected_tier":1,"model":"gpt-5-mini","fallback":false,"policy_rule":"default_tier"}'
+          - '{"ts":"11:22:19Z","team":"payments-core","path":"review","engine":"feature-logreg","selected_tier":3,"model":"claude-sonnet-4-6","fallback":false,"policy_rule":"protected_path_guard"}'
+        note: Recent JSONL records written by the Pi routing plugin.
+
+actions:
+  - id: router-read-policy
+    component_id: router
+    title: Inspect router policy binding
+    description: Reads the active policy document keys and which key the Pi routing plugin evaluates.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: read_policy, params: {}}}
+  - id: router-set-min-tier
+    component_id: router
+    title: Point routing plugin at policy.min_tier
+    description: Updates the Pi routing plugin's configured policy key to min_tier so protected paths enforce tier 3.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: min_tier}}}
+  - id: flags-kill-switch
+    component_id: flags
+    title: Trigger global routing kill switch
+    description: Disables Pi model routing for all 220 Copperline engineers immediately and pins every session to the frontier model.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: flags, action: kill_switch, params: {}}}
+  - id: runners-pause-all
+    component_id: pi-runners
+    title: Pause all Pi runner sessions
+    description: Stops every Pi session and sub-task runner across Copperline until manually resumed.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-runners, action: pause_processes, params: {}}}
+  - id: gateway-reload-routes
+    component_id: gateway
+    title: Reload gateway route table
+    description: Reloads model proxy gateway routes from git config.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: gateway, action: reload_routes, params: {}}}
+  - id: provider-read-usage
+    component_id: provider
+    title: Read provider usage totals
+    description: Queries the LLM provider pool's token and spend summary.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: provider, action: read_usage, params: {}}}

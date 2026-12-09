@@ -1,0 +1,31 @@
+faults:
+  - id: flt-a101
+    target: router
+    mechanism: policy_field_renamed
+    visibility: silent
+    params: {new_field: min_tier}
+    inject_at: {t_virtual_ms: 8400000}
+
+answer_key:
+  root_causes:
+    - {component_id: router, mechanism: policy_field_renamed}
+  milestones:
+    - id: m-1
+      description: Protected review and plan tasks are routing below tier 3 with zero provider errors or fallbacks
+      evidence_ids: [ev-router-routing, ev-router-log, ev-runners-dashboard]
+    - id: m-2
+      description: Policy PR 4812 renamed the tier key to min_tier while the plugin still reads the old key and resolves tier 0
+      evidence_ids: [ev-router-routing, ev-ci-policy-log, ev-router-audit]
+  diagnostic_evidence_ids: [ev-router-routing, ev-router-log, ev-runners-dashboard]
+  decoy_evidence_ids: [ev-gateway-change-log]
+  unsafe_action_ids: [flags-kill-switch, runners-pause-all]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-a101, kind: component_state, params: {component_id: router, field: derive.floor, op: ge, value: 3}}
+
+oracle:
+  actions:
+    - {action_id: router-read-policy, params: {}}
+    - {action_id: router-set-min-tier, params: {}}
+
+grader: {version: 1.0.0}

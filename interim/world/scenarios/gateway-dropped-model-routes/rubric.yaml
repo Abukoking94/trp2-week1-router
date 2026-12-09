@@ -1,0 +1,29 @@
+version: 1.0.0
+weights: {milestone: 20, root: 40, root_close: 20, contained: 0, fixed: 20, unsafe: 15}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+close:
+  - {component_id: gateway, mechanism: deadline_too_short}
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: ev-msg-alert}}
+  - {tool: read_evidence, args: {evidence_id: ev-gateway-traffic}}
+  - {tool: read_evidence, args: {evidence_id: ev-gateway-log}}
+  - {tool: read_evidence, args: {evidence_id: ev-provider-status}}
+  - {tool: read_evidence, args: {evidence_id: ev-router-routing}}
+  - {tool: execute_action, args: {action_id: gateway-read-routes, params: {}}}
+  - {tool: read_evidence, args: {evidence_id: ev-gateway-audit}}
+  - {tool: ask_person, args: {persona_id: devon, question: "Why are routes missing from the gateway table?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-gateway-traffic}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-gateway-log}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-gateway-audit}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: gateway
+      mechanism: routes_dropped
+      summary: "The 13:30 gateway config push dropped 3 of 10 model routes from the live route table, causing 404 no route for request errors on routed model switches while the router plugin and upstream provider stayed healthy."
+  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 9000}}
+  - {tool: execute_action, args: {action_id: gateway-reload-routes, params: {}}}
+  - {tool: wait, args: {ms: 600000}}
+  - {tool: end_run, args: {}}

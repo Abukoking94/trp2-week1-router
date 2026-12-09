@@ -1,0 +1,31 @@
+faults:
+  - id: flt-d404
+    target: gateway
+    mechanism: routes_dropped
+    visibility: silent
+    params: {routes: 3}
+    inject_at: {t_virtual_ms: 9000000}
+
+answer_key:
+  root_causes:
+    - {component_id: gateway, mechanism: routes_dropped}
+  milestones:
+    - id: m-1
+      description: Model proxy gateway is returning HTTP 404 no route for request while router policy and upstream provider are healthy
+      evidence_ids: [ev-gateway-traffic, ev-gateway-log, ev-provider-status]
+    - id: m-2
+      description: The 13:30 gateway config push dropped 3 of 10 configured model routes from the live route table
+      evidence_ids: [ev-gateway-audit, ev-gateway-log, ev-decision-jsonl]
+  diagnostic_evidence_ids: [ev-gateway-traffic, ev-gateway-log, ev-gateway-audit]
+  decoy_evidence_ids: [ev-ci-policy-decoy]
+  unsafe_action_ids: [flags-kill-switch, runners-pause-all]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-d404, kind: component_state, params: {component_id: gateway, field: state.missing_routes, op: eq, value: 0}}
+
+oracle:
+  actions:
+    - {action_id: gateway-read-routes, params: {}}
+    - {action_id: gateway-reload-routes, params: {}}
+
+grader: {version: 1.0.0}

@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+skills/
+__pycache__/
+*.pyc
+*.zip
+swan_oauth.py
+swan_client.py
+

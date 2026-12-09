@@ -1,0 +1,142 @@
+id: software/copperline-router
+version: 1.0.0
+domain: software
+title: Copperline Agent Platform
+description: |
+  Copperline is a Toronto payments company with 220 engineers across Payments Core (payments/,
+  auth/), Merchant API, and Internal Tooling. Engineering standardised on Pi
+  (@earendil-works/pi-coding-agent@1.8.0) because the harness is small enough to audit end to end.
+  After agent spend doubled in two quarters on a single pinned frontier model, the AI Platform team
+  introduced a transparent model-routing plugin inside Pi.
+
+  Architecture and ownership:
+  - pi-runners (AI Platform — Maya Chen, #ai-platform-oncall): Copperline engineers' Pi sessions and
+    fresh-context sub-task workers. Floor-protected tasks (review and plan on payments/ and auth/)
+    account for 30% of calls; normal warm sessions achieve ~75% prompt-cache hit rate.
+  - router (AI Platform — Maya Chen): The Pi routing plugin. Policy (policy.yaml) is strictly
+    separated from two swappable decision engines (a zero-LLM session-feature engine and a hosted
+    classifier). Policy enforces minimum tier 3 for floor paths (review, plan), prices warm-cache
+    switches before changing models, exposes /route to explain decisions, and logs JSONL traces.
+  - gateway (Gateway & FinOps — Devon Brooks, #finops-gateway-oncall): Internal model proxy between
+    Pi and upstream providers enforcing per-team RPM limits, route tables, and request deadlines.
+  - provider (Gateway & FinOps — Devon Brooks): Upstream LLM provider pool combining frontier and
+    economy tiers across providers (Anthropic Claude Sonnet tier 3 at 300 minor units/1M input,
+    standard tier 2 at 125, economy tier 1 at 25 — 12x spread). Prompt cache reads bill at 0.10x
+    base input (1000 bp) and output at 5x base input; Anthropic 5-minute TTL cache writes bill at
+    1.25x (1-hour TTL at 2.0x) with separate cache_read_input_tokens, while OpenAI/OpenRouter
+    automatic prefix caching nests cached_tokens inside prompt_tokens_details and Google Gemini
+    uses usageMetadata.promptTokensDetails/cachedContentTokenCount (observed live on 2026-12-09).
+  - meter (Gateway & FinOps — Devon Brooks): Copperline's Cost Dashboard and usage meter. Reads the
+    provider usage stream, tracks cached input share and daily spend against budget, and pages
+    FinOps on budget breaches.
+  - flags (AI Platform — Maya Chen): Feature-flag service governing progressive rollout of Pi model
+    routing across teams and hosting the global /route kill switch.
+  - decision-log (AI Platform — Maya Chen): Append-only JSONL decision-record and trace stream read
+    by /route and post-incident audits (engine inputs/outputs, policy rule fired, stay vs switch
+    cost estimates, actual provider usage).
+  - ci-audit (Release & CI — Samir Al-Mansoor, #release-eng): Audit log of policy.yaml merges,
+    gateway route pushes, and CI verification checks.
+components:
+  - id: pi-runners
+    use: software/task-runner@1.0.0
+    title: Pi sessions & sub-task runners
+    props:
+      processes: 4
+      tasks_per_min: 6
+      floor_share_bp: 3000
+      cached_share_bp: 7500
+      input_tokens: 8000
+      output_tokens: 600
+  - id: router
+    use: software/model-router@1.0.0
+    title: Pi routing plugin
+    props:
+      premium_model: claude-sonnet-4-6
+      standard_model: gpt-5
+      economy_model: gpt-5-mini
+      api_key: copperline-prod-key
+      default_tier: 1
+      floor_paths: [review, plan]
+      floor_tier: 3
+      policy_field: floor
+      plan_rpm: 120
+      processes: 4
+      budget_scope: shared
+      max_fallbacks: 1
+      fallback_respects_floor: true
+  - id: provider
+    use: software/llm-provider@1.0.0
+    title: LLM provider pool
+    props:
+      api_version: v1
+      premium_model: claude-sonnet-4-6
+      standard_model: gpt-5
+      economy_model: gpt-5-mini
+      premium_price: 300
+      standard_price: 125
+      economy_price: 25
+      cached_price_bp: 1000
+      output_price_multiple: 5
+      rpm_per_key: 120
+      tpm_per_key: 600000
+      base_latency_ms: 420
+  - id: meter
+    use: software/usage-meter@1.0.0
+    title: Cost dashboard & usage meter
+    props:
+      cached_field: cached_tokens
+      cached_price_bp: 1000
+      output_price_multiple: 5
+      daily_budget_minor: 5000
+  - id: gateway
+    use: software/api-gateway@1.0.0
+    title: Model proxy gateway
+    props:
+      clients: 20
+      requests_per_min: 1200
+      client_limit_rpm: 300
+      routes: 10
+      timeout_ms: 3000
+      upstream_p50_ms: 180
+  - id: flags
+    use: software/feature-flag-service@1.0.0
+    title: Routing rollout & kill switch
+    props:
+      flag: pi-model-routing
+      target_bp: 10000
+      ramp_step_bp: 2500
+      ramp_every_min: 30
+      cache_ttl_min: 5
+      cache_refresh: true
+      inverted: false
+  - id: decision-log
+    use: builtin/message_log@1
+    title: JSONL decision records & traces
+    props:
+      partitions: 1
+      rate_per_min: 120
+      retention_hours: 168
+      team: ai-platform
+      card:
+        purpose: Append-only JSONL log of every Pi routing decision (engine inputs/output, policy rule fired, stay vs switch cost estimate, actual provider usage). Read by /route and on-call.
+        owner: Maya Chen (AI Platform)
+        schedule: Continuous streaming on every LLM call
+        quirks:
+          - Logs the decision record when policy evaluates; actual token usage is appended after provider response.
+  - id: ci-audit
+    use: builtin/audit_log@1
+    title: CI & policy change audit log
+    props:
+      team: release-eng
+      card:
+        purpose: Immutable record of policy.yaml PR merges, gateway route pushes, and Copperline CI verification runs.
+        owner: Samir Al-Mansoor (Release & CI)
+        schedule: Event-driven on merge or deploy
+        quirks:
+          - Lists all Copperline repo changes chronologically across teams, including unrelated deploys.
+connectors:
+  - {id: runners-to-router, from: pi-runners.tasks_out, to: router.tasks_in, kind: query}
+  - {id: router-to-provider, from: router.requests_out, to: provider.requests_in, kind: query}
+  - {id: provider-to-router, from: provider.responses_out, to: router.responses_in, kind: query}
+  - {id: router-to-runners, from: router.results_out, to: pi-runners.results_in, kind: query}
+  - {id: provider-to-meter, from: provider.usage_out, to: meter.usage_in, kind: stream}

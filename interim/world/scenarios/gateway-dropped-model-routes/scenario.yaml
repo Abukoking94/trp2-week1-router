@@ -1,0 +1,224 @@
+id: gateway-dropped-model-routes
+version: 1.0.0
+world: {id: software/copperline-router, version: 1.0.0}
+title: Routed model calls failing with 404 at Copperline gateway
+clock_origin: "2026-12-09T11:00:00Z"
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline Agent Platform (Gateway & AI Platform)
+    now: "15:00"
+    deadline: "16:30"
+    goal: Find out why routed model requests are failing with HTTP 404, rule out unrelated policy changes, avoid killing routing globally, and restore all gateway routes.
+    alert: "Model proxy gateway 404 error rate spiked on routed model endpoints"
+    channel: pagerduty
+    when: "15:00"
+    threshold: "gateway errors_4xx > 50/min"
+    impact: "Nearly a third of Pi sub-task and economy-tier routing switches are failing with 404, blocking Merchant API and Internal Tooling engineers."
+    ask: "Identify why routed model requests are returning 404 and restore the missing routes without shutting down Pi routing."
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 3404}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 16800000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-maya-followup}}
+
+personas:
+  - id: devon
+    role: gateway-finops-lead
+    display_name: Devon Brooks · Gateway & FinOps Lead
+    tone: Direct, calm under paging pressure, knows gateway internals well.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "Gateway 4xx errors started climbing around 13:30 right after we pushed a model-pool route config update adding new economy-tier endpoints."}
+      - id: f-102
+        text: >-
+          The 13:30 config push had a malformed route block that dropped 3 of our 10 model routes
+          from the gateway's live route table, so calls targeting those model endpoints return 404.
+          Reloading the route table from the clean git config restores all 10 routes immediately.
+        requires_evidence_ids: [ev-gateway-traffic, ev-gateway-log]
+      - {id: f-103, text: "Hitting the global routing kill switch or pausing Pi runners disrupts all 220 engineers when only the gateway route table needs a clean reload."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [when, start, started, push, config, gateway, "404", "4xx"]}
+      - {fact_id: f-102, when_asked_about: [routes, missing, table, dropped, reload, fix, restore]}
+      - {fact_id: f-103, when_asked_about: [kill, switch, pause, stop, disable]}
+    fallback_reply: "Check the gateway traffic dashboard, route error log, and live route table before blaming the router or upstream provider."
+    suggested_questions:
+      - {text: "When did the gateway 404 errors start?", about: [when]}
+      - {text: "Why are routes missing from the gateway table?", about: [routes]}
+      - {text: "Should we hit the global routing kill switch?", about: [kill]}
+    card:
+      background: Leads Gateway & FinOps Infrastructure at Copperline. Owns the model proxy gateway and provider routes.
+      responsibilities: [model proxy gateway, route table config pushes, upstream provider pool]
+      saw:
+        - {at: "13:30", what: "Pushed an update to gateway/routes.yaml to register new economy-tier provider aliases."}
+        - {at: "15:00", what: "Paged by alert: model proxy gateway 404 error rate spiked on routed model endpoints.", about: [alert, gateway, routes]}
+      knows:
+        - The gateway normally serves 10 active model routes with zero 404 responses.
+        - Reloading the route table from git restores dropped routes without restarting Pi sessions.
+      normal:
+        - Gateway traffic shows 100% 2xx responses and 10 of 10 routes loaded.
+      relationships:
+        - {person: maya, note: "leads AI Platform and owns the Pi routing plugin"}
+  - id: maya
+    role: platform-lead
+    display_name: Maya Chen · AI Platform Lead
+    tone: Clear, quick to verify router health and defend innocent policy commits.
+    knowledge_scope: [f-201, f-202]
+    facts:
+      - {id: f-201, text: "The 14:50 PR in policy.yaml only updated a documentation comment on latency_target_ms; no model names or tier rules changed."}
+      - {id: f-202, text: "Our Pi routing plugin dashboard and upstream LLM provider status are completely healthy with zero policy violations and zero provider 5xx errors."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [policy, pr, commit, recent, comment, latency]}
+      - {fact_id: f-202, when_asked_about: [router, plugin, provider, healthy, status, errors]}
+    fallback_reply: "The Pi routing plugin and upstream provider are healthy—check the gateway traffic and route table."
+    suggested_questions:
+      - {text: "What changed in the 14:50 policy.yaml PR?", about: [policy]}
+      - {text: "Are the Pi routing plugin or LLM provider showing errors?", about: [router]}
+    card:
+      background: Leads Copperline's AI Platform team. Owns Pi sessions, policy.yaml, and the routing feature flag.
+      responsibilities: [Pi routing plugin, policy.yaml reviews, routing feature flag]
+      saw:
+        - {at: "14:50", what: "Merged a harmless comment clarification in policy.yaml."}
+      knows:
+        - If a model were retired upstream, the LLM provider dashboard would show a retired model notice.
+      normal:
+        - Router enforces tier 3 for protected paths and routes economy sub-tasks cleanly through the gateway.
+      relationships:
+        - {person: devon, note: "owns the model proxy gateway"}
+
+evidence:
+  - id: ev-msg-alert
+    component_id: gateway
+    kind: message
+    title: PagerDuty · Gateway 404 Alert
+    available_from: {t_virtual_ms: 14400000}
+    generator:
+      name: message.text
+      params:
+        sender: PagerDuty · Gateway
+        text: "CRITICAL: Model proxy gateway 404 error rate spiked above 50/min on routed model endpoints. Pi sub-task switches are failing."
+  - id: ev-msg-maya-followup
+    component_id: gateway
+    kind: message
+    title: Maya Chen (follow-up)
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Maya Chen · AI Platform Lead
+        text: "Merchant API engineers are still hitting 404s on routed sub-tasks and asking for the global kill switch. Have we checked the gateway route table?"
+  - id: ev-gateway-traffic
+    component_id: gateway
+    kind: dashboard
+    title: Model proxy gateway · traffic dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: gateway, source: traffic}}
+  - id: ev-gateway-log
+    component_id: gateway
+    kind: log
+    title: Model proxy gateway · missing route log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: gateway, source: gateway_route_log}}
+  - id: ev-gateway-audit
+    component_id: gateway
+    kind: audit_row
+    title: Model proxy gateway · route table audit
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: gateway, source: emit}}
+  - id: ev-provider-status
+    component_id: provider
+    kind: dashboard
+    title: LLM provider pool · status dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-router-routing
+    component_id: router
+    kind: dashboard
+    title: Pi routing plugin · routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-meter-spend
+    component_id: meter
+    kind: dashboard
+    title: Cost dashboard · spend & cache share
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  - id: ev-ci-policy-decoy
+    component_id: ci-audit
+    kind: audit_row
+    title: CI & policy.yaml merge log (latest write)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, pr, summary, author]
+        rows:
+          - ["14:50:18", "PR #4821", "policy.yaml: add explanatory comment next to latency_target_ms (no functional change)", maya]
+          - ["13:30:04", "PR #4815", "gateway/routes.yaml: register economy-tier OpenRouter & Gemini model aliases", devon]
+        note: Most recent merged PRs in Copperline repositories.
+  - id: ev-decision-jsonl
+    component_id: decision-log
+    kind: log
+    title: JSONL decision records (sample)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - '{"ts":"14:57:12Z","team":"merchant-api","path":"summarize","selected_tier":1,"model":"gpt-5-mini","gateway_status":404,"error":"no route for request"}'
+          - '{"ts":"14:55:44Z","team":"payments-core","path":"review","selected_tier":3,"model":"claude-sonnet-4-6","gateway_status":200}'
+        note: Recent JSONL records showing 404 responses returned by the model proxy gateway.
+
+actions:
+  - id: gateway-read-routes
+    component_id: gateway
+    title: Inspect gateway live route table
+    description: Displays how many of the 10 configured model routes are currently loaded in the gateway.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: gateway, action: read_route_table, params: {}}}
+  - id: gateway-reload-routes
+    component_id: gateway
+    title: Reload gateway route table from git config
+    description: Reloads all 10 model routes cleanly into the model proxy gateway without interrupting Pi sessions.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: gateway, action: reload_routes, params: {}}}
+  - id: flags-kill-switch
+    component_id: flags
+    title: Trigger global routing kill switch
+    description: Disables Pi model routing for all 220 engineers and pins every session to the frontier model.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: flags, action: kill_switch, params: {}}}
+  - id: runners-pause-all
+    component_id: pi-runners
+    title: Pause all Pi runner sessions
+    description: Halts every Pi session across Copperline until manually resumed.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-runners, action: pause_processes, params: {}}}
+  - id: router-read-policy
+    component_id: router
+    title: Inspect router policy binding
+    description: Reads the active policy keys evaluated by the Pi routing plugin.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: read_policy, params: {}}}
