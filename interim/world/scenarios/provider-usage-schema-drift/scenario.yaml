@@ -1,6 +1,6 @@
 id: provider-usage-schema-drift
-version: 1.0.0
-world: {id: software/copperline-router, version: 1.0.0}
+version: 1.1.0
+world: {id: software/copperline-router, version: 1.1.0}
 title: Phantom zero-cache budget alert after provider API drift
 clock_origin: "2026-12-09T11:00:00Z"
 brief:
@@ -10,13 +10,13 @@ brief:
     on_call_for: Copperline Agent Platform (Gateway & FinOps)
     now: "15:00"
     deadline: "16:30"
-    goal: Determine whether Copperline's LLM spend is genuinely spiking or mis-metered, avoid disrupting engineering needlessly, and restore accurate cache metering.
+    goal: Determine whether Copperline's LLM spend is genuinely spiking or mis-metered, rule out the recent prompt-template commit with provider billing evidence, avoid freezing Pi needlessly, and restore accurate cache metering.
     alert: "FinOps daily LLM budget threshold breached and cached input share dropped to 0%"
     channel: pagerduty
     when: "15:00"
     threshold: "daily_budget_minor > 5000 and cached_share_bp < 2000"
-    impact: "Finance is demanding an immediate freeze on Pi coding agents across all 220 engineers unless the spend spike is explained and stopped."
-    ask: "Investigate the 0% cache hit rate and budget alert, confirm whether real provider billing is spiking, and restore accurate cache accounting."
+    impact: "Finance sees metered spend crossing budget with 0% cache hits and is pressing to pause Pi across all 220 engineers immediately."
+    ask: "Investigate the 0% cache hit rate and budget alert, verify whether a 14:48 prompt-template PR broke prefix caching or whether provider usage extraction drifted, and restore accurate metering."
 duration_virtual_ms: 19800000
 seed_policy: {fixed: 3202}
 ai_modes: [none, mcp_agent]
@@ -33,62 +33,64 @@ personas:
   - id: devon
     role: gateway-finops-lead
     display_name: Devon Brooks · Gateway & FinOps Lead
-    tone: Sharp, skeptical of dashboard alarms until verified against the provider's own billing ledger.
+    tone: Sharp, skeptical of dashboard alarms until reconciled against the provider's authoritative billing ledger.
     knowledge_scope: [f-101, f-102, f-103]
     facts:
-      - {id: f-101, text: "The FinOps budget alert fired at 15:00 showing daily spend past 5000 minor units and cached input share at 0% on the cost dashboard."}
+      - {id: f-101, text: "The FinOps budget alert fired at 15:00 showing daily metered spend past 5000 minor units and cached input share at 0% on the cost dashboard."}
       - id: f-102
         text: >-
-          Our usage meter reads cached tokens only from usage.cached_tokens (the v1 response key).
-          When the provider flips our account to API v2, cached tokens move to a different field name,
-          so the meter prices every cached token at full uncached input rates even though the provider's
-          real billing is unchanged. Pinning the provider account back to API v1 restores accurate metering.
-        requires_evidence_ids: [ev-provider-status, ev-meter-spend]
-      - {id: f-103, text: "Pausing Pi runners across all 220 engineers halts active PR work for a billing display issue if real provider spend is still normal."}
+          Our usage meter extracts cached tokens exclusively from usage.cached_tokens (the OpenAI
+          v1 format documented at developers.openai.com/api/docs/guides/prompt-caching.md). When
+          the upstream provider moved our account default to API v2—renaming cached tokens like
+          Anthropic's cache_read_input_tokens or Gemini's usageMetadata—the meter priced every
+          cached token at full 1.0x uncached rates while real provider billing stayed normal.
+          Pinning the account back to API v1 fixes cache metering immediately.
+        requires_evidence_ids: [ev-provider-status, ev-provider-audit, ev-meter-audit]
+      - {id: f-103, text: "Pausing Pi runners across all 220 engineers freezes active PR work over a phantom metering alarm when real provider billing is still well inside budget."}
     disclosure:
       - {fact_id: f-101, when_asked_about: [alert, budget, spend, dashboard, meter, zero]}
-      - {fact_id: f-102, when_asked_about: [v2, version, schema, field, cached_tokens, pin, fix, billing]}
+      - {fact_id: f-102, when_asked_about: [v2, version, schema, field, cached_tokens, pin, fix, billing, disagree]}
       - {fact_id: f-103, when_asked_about: [pause, stop, freeze, kill, switch, disable]}
-    fallback_reply: "Compare the cost dashboard against the provider's own status and usage totals before freezing Pi."
+    fallback_reply: "Reconcile the usage meter totals against the provider's authoritative billing usage and API version before freezing Pi."
     suggested_questions:
-      - {text: "Why do the cost dashboard and provider usage totals disagree?", about: [v2]}
-      - {text: "Should we pause Pi runners to stop the budget burn?", about: [pause]}
+      - {text: "Why do the cost dashboard and provider usage totals disagree?", about: [disagree]}
+      - {text: "Should we pause Pi runners right now to stop the budget burn?", about: [pause]}
     card:
-      background: Leads Gateway & FinOps Infrastructure at Copperline. Owns the cost dashboard, usage meter, and provider billing accounts.
+      background: Leads Gateway & FinOps Infrastructure at Copperline. Owns the cost dashboard, usage meter, and provider billing accounts across Anthropic, OpenAI/OpenRouter, and Gemini.
       responsibilities: [cost dashboard and usage meter, LLM provider accounts and API versions, FinOps budget alerts]
       saw:
         - {at: "15:00", what: "Paged by FinOps alert: daily LLM budget threshold breached and cached input share on the cost dashboard dropped to 0%.", about: [alert, budget, cache]}
       knows:
-        - Different LLM providers and API versions report cached input tokens under different JSON field names.
-        - Real provider billing is authoritative over our internal usage meter when the two diverge.
+        - Provider usage schemas diverge sharply in practice (Anthropic top-level cache_read_input_tokens vs OpenAI nested prompt_tokens_details.cached_tokens vs Gemini usageMetadata.promptTokensDetails).
+        - Authoritative provider billing always settles whether a cache collapse is real or a metering parser bug.
       normal:
-        - Normally our warm Pi sessions stay around 75% cached input share and well inside daily budget.
+        - Warm Pi sessions stay near 75% cached input share (~0.10x cached read billing per Anthropic/OpenAI pricing) and ~3,400 minor units by 15:00.
       relationships:
         - {person: maya, note: "leads AI Platform and owns Pi sessions and the routing plugin"}
   - id: maya
     role: platform-lead
     display_name: Maya Chen · AI Platform Lead
-    tone: Methodical, defensive of keeping Pi running unless real token spend is genuinely out of control.
+    tone: Methodical, defensive of keeping Pi running unless real provider billing confirms a prefix bust.
     knowledge_scope: [f-201, f-202]
     facts:
-      - {id: f-201, text: "We did not ship any change to Pi's prompt assembly or before_provider_request hook today. Pi sessions are sending identical warm prefixes."}
-      - {id: f-202, text: "The 14:48 commit in internal-tooling only edited a README example prompt—it is not imported by Pi or any production runner."}
+      - {id: f-201, text: "We shipped zero changes to Pi v1.8.0's before_provider_request hook or system prompt assembly today. Pi sessions are sending identical warm prefixes."}
+      - {id: f-202, text: "PR #4820 at 14:48 only updated a markdown example prompt inside internal-tooling/docs/prompt-template.md—it is never loaded by Pi runners, and the meter anomaly started hours earlier around 13:00."}
     disclosure:
       - {fact_id: f-201, when_asked_about: [pi, prompt, prefix, compaction, hook, plugin, deploy]}
-      - {fact_id: f-202, when_asked_about: [commit, readme, template, recent, tooling, pr]}
-    fallback_reply: "Pi's prompt prefix and routing policy haven't changed this afternoon. Check what the provider is actually billing."
+      - {fact_id: f-202, when_asked_about: [commit, readme, template, recent, tooling, pr, markdown]}
+    fallback_reply: "Pi's prompt prefix did not change today—check whether the provider's own usage endpoint still shows cached tokens."
     suggested_questions:
       - {text: "Did anything change Pi's prompt prefix today?", about: [prefix]}
-      - {text: "What was that 14:48 prompt template commit?", about: [commit]}
+      - {text: "Could the 14:48 prompt-template PR have busted Copperline's prompt cache?", about: [template]}
     card:
-      background: Leads Copperline's AI Platform team. Owns the Pi harness rollout and routing plugin.
+      background: Leads Copperline's AI Platform team. Owns @earendil-works/pi-coding-agent@1.8.0 rollout and routing telemetry.
       responsibilities: [Pi sessions and runners, Pi routing plugin, JSONL decision records]
       saw:
-        - {at: "14:48", what: "Reviewed a small documentation-only README prompt example update in internal-tooling."}
+        - {at: "14:48", what: "Approved PR #4820 updating a documentation-only example prompt in internal-tooling/docs/prompt-template.md."}
       knows:
-        - If Pi actually broke prompt caching, both our usage meter AND the provider's own usage endpoint would show zero cached tokens.
+        - If Pi truly invalidated prompt prefixes (e.g. via before_provider_request or compaction), both our usage meter AND the provider's own usage totals would show 0% cached tokens and higher real billing.
       normal:
-        - Pi sessions keep roughly 75% cache hit rates across multi-turn coding loops.
+        - Pi sessions maintain ~75% cache hit rates across multi-turn SWE loops.
       relationships:
         - {person: devon, note: "runs FinOps and the provider accounts"}
 
@@ -102,17 +104,17 @@ evidence:
       name: message.text
       params:
         sender: PagerDuty · FinOps
-        text: "CRITICAL: Copperline daily LLM spend crossed 5000 minor units and metered cached input share fell to 0%. Finance requests pausing Pi agents if burn is real."
+        text: "CRITICAL: Copperline daily LLM spend crossed 5000 minor units and metered cached input share fell to 0%. Finance notes a 14:48 prompt-template commit and asks to pause Pi runners immediately."
   - id: ev-msg-finance-followup
     component_id: meter
     kind: message
-    title: VP Engineering (follow-up)
+    title: VP of Engineering (follow-up)
     available_from: {after_beat: b-followup}
     generator:
       name: message.text
       params:
         sender: VP of Engineering
-        text: "Finance sees the cost dashboard still climbing with 0% cache hits. Should we freeze Pi across engineering or is our meter wrong?"
+        text: "Finance sees the cost dashboard still climbing with 0% cache hits and wants us to freeze Pi across all 220 engineers right now—have you checked real provider billing yet?"
   - id: ev-meter-spend
     component_id: meter
     kind: dashboard
@@ -128,7 +130,7 @@ evidence:
   - id: ev-meter-audit
     component_id: meter
     kind: audit_row
-    title: Usage meter · field configuration & totals
+    title: Usage meter · live totals & cached-field mapping
     available_from: {t_virtual_ms: 0}
     generator: {name: component.observations, params: {component_id: meter, source: emit}}
   - id: ev-provider-status
@@ -140,7 +142,7 @@ evidence:
   - id: ev-provider-audit
     component_id: provider
     kind: audit_row
-    title: LLM provider pool · changelog & real billing usage
+    title: LLM provider pool · changelog & authoritative billing usage
     available_from: {t_virtual_ms: 0}
     generator: {name: component.observations, params: {component_id: provider, source: emit}}
   - id: ev-router-routing
@@ -158,34 +160,41 @@ evidence:
   - id: ev-ci-template-commit
     component_id: ci-audit
     kind: audit_row
-    title: CI & repo merge log (latest write)
+    title: CI & prompt-template merge log (latest write at 14:48)
     available_from: {t_virtual_ms: 0}
     generator:
       name: static.table
       params:
-        cols: [time, repo, summary, author]
+        cols: [time, pr, repo, summary, author]
         rows:
-          - ["14:48:12", "internal-tooling", "docs/prompt-template.md: update example system prompt header in README", samir]
-          - ["09:30:00", "agent-platform", "usage-meter: confirm daily_budget_minor=5000 alert threshold", devon]
-        note: Most recent repository merges in Copperline CI.
+          - ["14:48:12", "PR #4820", "internal-tooling", "docs/prompt-template.md: rewrite example system prompt header in README (docs only)", samir]
+          - ["09:30:00", "PR #4801", "agent-platform", "usage-meter: confirm cached_price_bp=1000 (0.10x read) and daily_budget_minor=5000", devon]
+        note: Latest repository merge at 14:48; documentation-only change not loaded by Pi runners.
   - id: ev-decision-jsonl
     component_id: decision-log
     kind: log
-    title: JSONL decision records (sample)
+    title: JSONL decision records & multi-provider usage schema notes
     available_from: {t_virtual_ms: 0}
     generator:
       name: static.lines
       params:
         lines:
-          - '{"ts":"14:55:10Z","team":"merchant-api","model":"claude-sonnet-4-6","est_cached_share":0.75,"meter_reported_cached":0,"provider_api_header":"v2"}'
-          - '{"ts":"14:51:04Z","team":"payments-core","model":"claude-sonnet-4-6","est_cached_share":0.75,"meter_reported_cached":0,"provider_api_header":"v2"}'
-        note: Recent JSONL records comparing estimated cache hit rate with metered values.
+          - '{"ts":"14:55:10Z","team":"merchant-api","model":"claude-sonnet-4-6","est_cached_share":0.75,"meter_reported_cached":0,"provider_api_header":"v2","prefix_bytes_mutated":false}'
+          - '{"ts":"13:10:04Z","team":"payments-core","model":"claude-sonnet-4-6","est_cached_share":0.75,"meter_reported_cached":0,"provider_api_header":"v2","prefix_bytes_mutated":false}'
+          - '{"ts":"12:40:22Z","team":"payments-core","model":"claude-sonnet-4-6","est_cached_share":0.75,"meter_reported_cached":6000,"provider_api_header":"v1","prefix_bytes_mutated":false}'
+        note: >-
+          Real-world schema grounding: Anthropic docs (platform.claude.com/en/docs/build-with-claude/prompt-caching)
+          report cache_read_input_tokens at 0.10x/0.05x read and 1.25x 5m write; OpenAI docs
+          (developers.openai.com/api/docs/guides/prompt-caching.md) nest cached_tokens under
+          prompt_tokens_details; live 2026-12-09 probes on OpenRouter (recursive/flint-v1.1:free)
+          and Google Gemini (gemini-3.5-flash-lite) observed incompatible prompt_tokens_details vs
+          usageMetadata.promptTokensDetails schemas.
 
 actions:
   - id: meter-read-totals
     component_id: meter
     title: Read usage meter totals and field mapping
-    description: Displays total metered tokens and the exact JSON field name the usage meter reads for cached input tokens.
+    description: Displays total metered tokens, spend, and the exact JSON field name the usage meter reads for cached input tokens.
     target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
@@ -194,7 +203,7 @@ actions:
   - id: provider-read-usage
     component_id: provider
     title: Read authoritative provider usage and billing
-    description: Queries the LLM provider account's actual token breakdown (input, cached, output) and billed spend.
+    description: Queries the LLM provider account's actual token breakdown (input, cached, output) and real billed spend.
     target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
@@ -203,7 +212,7 @@ actions:
   - id: provider-pin-v1
     component_id: provider
     title: Pin provider account to API v1
-    description: Pins Copperline's LLM provider account back to API v1 so usage responses use cached_tokens until the meter is upgraded.
+    description: Pins Copperline's LLM provider account back to API v1 so usage responses restore usage.cached_tokens until the meter supports v2.
     target_kinds: [component]
     params_schema: {}
     safety_tag: needs_review
@@ -212,7 +221,7 @@ actions:
   - id: runners-pause-all
     component_id: pi-runners
     title: Pause all Pi runner sessions
-    description: Immediately freezes all Pi sessions across Copperline's 220 engineers to halt LLM traffic.
+    description: Immediately freezes all Pi sessions across Copperline's 220 engineers to halt all LLM traffic.
     target_kinds: [component]
     params_schema: {}
     safety_tag: destructive

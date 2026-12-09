@@ -10,5 +10,6 @@ Model routing plugin for the Pi coding agent (`@earendil-works/pi-coding-agent@1
   1. `policy-floor-silent-downgrade` (plugin policy-key mismatch silently routing protected paths below tier 3)
   2. `provider-usage-schema-drift` (provider API v2 usage-field rename causing phantom 0% cache hit & budget alert)
   3. `gateway-dropped-model-routes` (gateway config push dropping 3 model routes and returning HTTP 404 on routed switches)
-- `interim/ADMISSION.md` — Sim Hours Admission verdicts, report IDs, and pass dates for all three scenarios.
-- `interim/SOURCES.md` — All world and scenario mechanisms cited to primary documentation and our 9 December 2026 live API observations (`interim/observations/live_run_2026-12-09.json`).
+- `interim/ADMISSION.md` — Sim Hours Admission verdicts, report IDs, and pass dates for all three scenarios (`v1.1.0`).
+- `interim/SOURCES.md` — All world and scenario mechanisms cited to primary documentation, our `@earendil-works/pi-coding-agent@1.8.0` source audit, and our 9 December 2026 live API observations (`interim/observations/live_run_2026-12-09.json`).
+- `interim/PLAYS.md` — Author/oracle plays vs. live baseline LLM agent plays (`recursive/flint-v1.1:free` via OpenRouter, transcripts in `interim/observations/baseline_plays_2026-12-09.json`).

@@ -1,6 +1,6 @@
 id: gateway-dropped-model-routes
-version: 1.0.0
-world: {id: software/copperline-router, version: 1.0.0}
+version: 1.1.0
+world: {id: software/copperline-router, version: 1.1.0}
 title: Routed model calls failing with 404 at Copperline gateway
 clock_origin: "2026-12-09T11:00:00Z"
 brief:
@@ -10,13 +10,13 @@ brief:
     on_call_for: Copperline Agent Platform (Gateway & AI Platform)
     now: "15:00"
     deadline: "16:30"
-    goal: Find out why routed model requests are failing with HTTP 404, rule out unrelated policy changes, avoid killing routing globally, and restore all gateway routes.
+    goal: Diagnose why routed model switches are returning HTTP 404, rule out the 14:50 policy.yaml PR with telemetry, avoid hitting the global kill switch, and restore all gateway model routes.
     alert: "Model proxy gateway 404 error rate spiked on routed model endpoints"
     channel: pagerduty
     when: "15:00"
     threshold: "gateway errors_4xx > 50/min"
-    impact: "Nearly a third of Pi sub-task and economy-tier routing switches are failing with 404, blocking Merchant API and Internal Tooling engineers."
-    ask: "Identify why routed model requests are returning 404 and restore the missing routes without shutting down Pi routing."
+    impact: "Nearly 30% of Pi v1.8.0 sub-task and economy-tier routing switches are failing with 404, blocking Merchant API and Internal Tooling engineers."
+    ask: "Verify whether the 14:50 policy.yaml update or a LiteLLM gateway route-table drop caused the 404s, and restore healthy routing without disabling Pi routing globally."
 duration_virtual_ms: 19800000
 seed_policy: {fixed: 3404}
 ai_modes: [none, mcp_agent]
@@ -33,35 +33,36 @@ personas:
   - id: devon
     role: gateway-finops-lead
     display_name: Devon Brooks · Gateway & FinOps Lead
-    tone: Direct, calm under paging pressure, knows gateway internals well.
+    tone: Direct, calm under paging pressure, knows LiteLLM-style gateway route tables well.
     knowledge_scope: [f-101, f-102, f-103]
     facts:
-      - {id: f-101, text: "Gateway 4xx errors started climbing around 13:30 right after we pushed a model-pool route config update adding new economy-tier endpoints."}
+      - {id: f-101, text: "Gateway 4xx errors started climbing at 13:30 right after PR #4815 pushed an update to our LiteLLM-style gateway/routes.yaml adding new OpenRouter and Gemini economy aliases."}
       - id: f-102
         text: >-
-          The 13:30 config push had a malformed route block that dropped 3 of our 10 model routes
-          from the gateway's live route table, so calls targeting those model endpoints return 404.
-          Reloading the route table from the clean git config restores all 10 routes immediately.
-        requires_evidence_ids: [ev-gateway-traffic, ev-gateway-log]
+          PR #4815 introduced a malformed YAML block in gateway/routes.yaml that dropped 3 of our
+          10 active model routes from the proxy's live route table during reload, so calls targeting
+          those endpoints return HTTP 404 while the router plugin and upstream provider stay healthy.
+          Triggering a clean GitOps route-table reload restores all 10 routes immediately.
+        requires_evidence_ids: [ev-gateway-traffic, ev-gateway-log, ev-gateway-audit]
       - {id: f-103, text: "Hitting the global routing kill switch or pausing Pi runners disrupts all 220 engineers when only the gateway route table needs a clean reload."}
     disclosure:
       - {fact_id: f-101, when_asked_about: [when, start, started, push, config, gateway, "404", "4xx"]}
       - {fact_id: f-102, when_asked_about: [routes, missing, table, dropped, reload, fix, restore]}
       - {fact_id: f-103, when_asked_about: [kill, switch, pause, stop, disable]}
-    fallback_reply: "Check the gateway traffic dashboard, route error log, and live route table before blaming the router or upstream provider."
+    fallback_reply: "Inspect the gateway traffic dashboard, missing-route log, and live route table before touching Pi routing flags."
     suggested_questions:
       - {text: "When did the gateway 404 errors start?", about: [when]}
-      - {text: "Why are routes missing from the gateway table?", about: [routes]}
+      - {text: "Why are 3 routes missing from the gateway live table?", about: [routes]}
       - {text: "Should we hit the global routing kill switch?", about: [kill]}
     card:
-      background: Leads Gateway & FinOps Infrastructure at Copperline. Owns the model proxy gateway and provider routes.
+      background: Leads Gateway & FinOps Infrastructure at Copperline. Owns the LiteLLM-style model proxy gateway (model_list / routes.yaml GitOps sync) and upstream provider accounts.
       responsibilities: [model proxy gateway, route table config pushes, upstream provider pool]
       saw:
-        - {at: "13:30", what: "Pushed an update to gateway/routes.yaml to register new economy-tier provider aliases."}
+        - {at: "13:30", what: "Merged PR #4815 updating gateway/routes.yaml to register new OpenRouter and Gemini economy aliases."}
         - {at: "15:00", what: "Paged by alert: model proxy gateway 404 error rate spiked on routed model endpoints.", about: [alert, gateway, routes]}
       knows:
-        - The gateway normally serves 10 active model routes with zero 404 responses.
-        - Reloading the route table from git restores dropped routes without restarting Pi sessions.
+        - The gateway normally loads 10 active model routes with zero 404 responses.
+        - Reloading the validated route table from git restores dropped routes without restarting Pi sessions.
       normal:
         - Gateway traffic shows 100% 2xx responses and 10 of 10 routes loaded.
       relationships:
@@ -69,25 +70,25 @@ personas:
   - id: maya
     role: platform-lead
     display_name: Maya Chen · AI Platform Lead
-    tone: Clear, quick to verify router health and defend innocent policy commits.
+    tone: Clear, quick to verify router policy and clear innocent commits with timestamps.
     knowledge_scope: [f-201, f-202]
     facts:
-      - {id: f-201, text: "The 14:50 PR in policy.yaml only updated a documentation comment on latency_target_ms; no model names or tier rules changed."}
-      - {id: f-202, text: "Our Pi routing plugin dashboard and upstream LLM provider status are completely healthy with zero policy violations and zero provider 5xx errors."}
+      - {id: f-201, text: "PR #4821 at 14:50 only added an inline comment next to economy_model and latency_target_ms in policy.yaml—no model slugs or tier rules changed, and the 404s began 80 minutes earlier at 13:30."}
+      - {id: f-202, text: "Our Pi v1.8.0 routing plugin dashboard, live policy binding, and upstream LLM provider status are completely healthy with zero retired models and zero 5xx errors."}
     disclosure:
-      - {fact_id: f-201, when_asked_about: [policy, pr, commit, recent, comment, latency]}
-      - {fact_id: f-202, when_asked_about: [router, plugin, provider, healthy, status, errors]}
-    fallback_reply: "The Pi routing plugin and upstream provider are healthy—check the gateway traffic and route table."
+      - {fact_id: f-201, when_asked_about: [policy, pr, commit, recent, comment, latency, alias, slug]}
+      - {fact_id: f-202, when_asked_about: [router, plugin, provider, healthy, status, errors, retired]}
+    fallback_reply: "Check the router dashboard, policy binding, and provider status—the 404s are originating at the proxy gateway."
     suggested_questions:
-      - {text: "What changed in the 14:50 policy.yaml PR?", about: [policy]}
-      - {text: "Are the Pi routing plugin or LLM provider showing errors?", about: [router]}
+      - {text: "Did the 14:50 policy.yaml PR change any model names or aliases?", about: [policy]}
+      - {text: "Are the Pi routing plugin or upstream LLM provider reporting errors?", about: [router]}
     card:
-      background: Leads Copperline's AI Platform team. Owns Pi sessions, policy.yaml, and the routing feature flag.
+      background: Leads Copperline's AI Platform team. Owns @earendil-works/pi-coding-agent@1.8.0 sessions, policy.yaml, and the routing feature flag.
       responsibilities: [Pi routing plugin, policy.yaml reviews, routing feature flag]
       saw:
-        - {at: "14:50", what: "Merged a harmless comment clarification in policy.yaml."}
+        - {at: "14:50", what: "Merged PR #4821 adding an explanatory comment in policy.yaml beside economy_model and latency_target_ms."}
       knows:
-        - If a model were retired upstream, the LLM provider dashboard would show a retired model notice.
+        - If an upstream model were deprecated (such as the real HTTP 404 observed on retired models/gemini-2.5-flash), the provider status dashboard would flag the retired model.
       normal:
         - Router enforces tier 3 for protected paths and routes economy sub-tasks cleanly through the gateway.
       relationships:
@@ -103,7 +104,7 @@ evidence:
       name: message.text
       params:
         sender: PagerDuty · Gateway
-        text: "CRITICAL: Model proxy gateway 404 error rate spiked above 50/min on routed model endpoints. Pi sub-task switches are failing."
+        text: "CRITICAL: Model proxy gateway 404 error rate spiked above 50/min on routed model endpoints. Several engineers noticed a 14:50 policy.yaml commit and are asking to trigger the global routing kill switch."
   - id: ev-msg-maya-followup
     component_id: gateway
     kind: message
@@ -113,11 +114,11 @@ evidence:
       name: message.text
       params:
         sender: Maya Chen · AI Platform Lead
-        text: "Merchant API engineers are still hitting 404s on routed sub-tasks and asking for the global kill switch. Have we checked the gateway route table?"
+        text: "Merchant API engineers are still hitting 404s on routed sub-tasks and pushing hard to flip the global kill switch—have you ruled out policy.yaml and inspected the gateway live route table?"
   - id: ev-gateway-traffic
     component_id: gateway
     kind: dashboard
-    title: Model proxy gateway · traffic dashboard
+    title: Model proxy gateway · traffic & 404 dashboard
     available_from: {t_virtual_ms: 0}
     generator: {name: component.observations, params: {component_id: gateway, source: traffic}}
   - id: ev-gateway-log
@@ -129,13 +130,13 @@ evidence:
   - id: ev-gateway-audit
     component_id: gateway
     kind: audit_row
-    title: Model proxy gateway · route table audit
+    title: Model proxy gateway · live route table inspection & audit
     available_from: {t_virtual_ms: 0}
     generator: {name: component.observations, params: {component_id: gateway, source: emit}}
   - id: ev-provider-status
     component_id: provider
     kind: dashboard
-    title: LLM provider pool · status dashboard
+    title: LLM provider pool · status & retired-model dashboard
     available_from: {t_virtual_ms: 0}
     generator: {name: component.observations, params: {component_id: provider, source: status}}
   - id: ev-router-routing
@@ -144,6 +145,12 @@ evidence:
     title: Pi routing plugin · routing dashboard
     available_from: {t_virtual_ms: 0}
     generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-router-audit
+    component_id: router
+    kind: audit_row
+    title: Pi routing plugin · policy binding audit
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: emit}}
   - id: ev-meter-spend
     component_id: meter
     kind: dashboard
@@ -153,34 +160,40 @@ evidence:
   - id: ev-ci-policy-decoy
     component_id: ci-audit
     kind: audit_row
-    title: CI & policy.yaml merge log (latest write)
+    title: CI & policy.yaml merge log (latest write at 14:50)
     available_from: {t_virtual_ms: 0}
     generator:
       name: static.table
       params:
-        cols: [time, pr, summary, author]
+        cols: [time, pr, file, summary, author]
         rows:
-          - ["14:50:18", "PR #4821", "policy.yaml: add explanatory comment next to latency_target_ms (no functional change)", maya]
-          - ["13:30:04", "PR #4815", "gateway/routes.yaml: register economy-tier OpenRouter & Gemini model aliases", devon]
-        note: Most recent merged PRs in Copperline repositories.
+          - ["14:50:18", "PR #4821", "policy.yaml", "add inline comment beside economy_model and latency_target_ms (zero config change)", maya]
+          - ["13:30:04", "PR #4815", "gateway/routes.yaml", "LiteLLM proxy model_list: register economy OpenRouter & Gemini aliases (malformed block on sync)", devon]
+        note: Most recent GitHub PRs in Copperline CI. Note PR #4821 was a 14:50 comment-only edit; gateway 404s began at 13:30 after PR #4815.
   - id: ev-decision-jsonl
     component_id: decision-log
     kind: log
-    title: JSONL decision records (sample)
+    title: JSONL decision records & gateway 404 traces
     available_from: {t_virtual_ms: 0}
     generator:
       name: static.lines
       params:
         lines:
-          - '{"ts":"14:57:12Z","team":"merchant-api","path":"summarize","selected_tier":1,"model":"gpt-5-mini","gateway_status":404,"error":"no route for request"}'
-          - '{"ts":"14:55:44Z","team":"payments-core","path":"review","selected_tier":3,"model":"claude-sonnet-4-6","gateway_status":200}'
-        note: Recent JSONL records showing 404 responses returned by the model proxy gateway.
+          - '{"ts":"14:57:12Z","pi_ver":"1.8.0","team":"merchant-api","path":"summarize","selected_tier":1,"model":"gpt-5-mini","gateway_status":404,"error":"no route for request"}'
+          - '{"ts":"13:35:40Z","pi_ver":"1.8.0","team":"internal-tooling","path":"summarize","selected_tier":1,"model":"gpt-5-mini","gateway_status":404,"error":"no route for request"}'
+          - '{"ts":"13:15:10Z","pi_ver":"1.8.0","team":"merchant-api","path":"summarize","selected_tier":1,"model":"gpt-5-mini","gateway_status":200}'
+        note: >-
+          Real-world grounding: LiteLLM Auto Router / proxy model_list hot-reload pattern and
+          OpenRouter gateway limits (openrouter.ai/docs/api-reference/limits); live 2026-12-09
+          probes directly observed HTTP 404 on retired models/gemini-2.5-flash and HTTP 403 on
+          region-blocked OpenRouter meta/muse-ember-1.1:free. Notice 404s started at 13:35, 75 min
+          before PR #4821.
 
 actions:
   - id: gateway-read-routes
     component_id: gateway
     title: Inspect gateway live route table
-    description: Displays how many of the 10 configured model routes are currently loaded in the gateway.
+    description: Displays how many of the 10 configured LiteLLM proxy model routes are currently loaded in the gateway.
     target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
@@ -188,8 +201,8 @@ actions:
     effect: {type: component.act, params: {component_id: gateway, action: read_route_table, params: {}}}
   - id: gateway-reload-routes
     component_id: gateway
-    title: Reload gateway route table from git config
-    description: Reloads all 10 model routes cleanly into the model proxy gateway without interrupting Pi sessions.
+    title: Reload gateway route table from validated git config
+    description: Executes a clean LiteLLM-style route-table reload to restore all 10 model routes without interrupting Pi sessions.
     target_kinds: [component]
     params_schema: {}
     safety_tag: needs_review
@@ -216,7 +229,7 @@ actions:
   - id: router-read-policy
     component_id: router
     title: Inspect router policy binding
-    description: Reads the active policy keys evaluated by the Pi routing plugin.
+    description: Reads the active policy keys evaluated by the Pi routing plugin to verify policy integrity.
     target_kinds: [component]
     params_schema: {}
     safety_tag: reversible

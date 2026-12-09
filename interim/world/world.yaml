@@ -1,41 +1,59 @@
 id: software/copperline-router
-version: 1.0.0
+version: 1.1.0
 domain: software
 title: Copperline Agent Platform
 description: |
   Copperline is a Toronto payments company with 220 engineers across Payments Core (payments/,
-  auth/), Merchant API, and Internal Tooling. Engineering standardised on Pi
-  (@earendil-works/pi-coding-agent@1.8.0) because the harness is small enough to audit end to end.
-  After agent spend doubled in two quarters on a single pinned frontier model, the AI Platform team
-  introduced a transparent model-routing plugin inside Pi.
+  auth/), Merchant API, and Internal Tooling. Engineering standardised on the Pi coding agent
+  (@earendil-works/pi-coding-agent@1.8.0, https://docs.pi.dev/latest/extensions) because the
+  harness is small enough to audit end to end. After agent spend doubled in two quarters on a
+  single pinned frontier model, AI Platform deployed a transparent, policy-driven model router
+  inside Pi.
 
-  Architecture and ownership:
-  - pi-runners (AI Platform — Maya Chen, #ai-platform-oncall): Copperline engineers' Pi sessions and
-    fresh-context sub-task workers. Floor-protected tasks (review and plan on payments/ and auth/)
-    account for 30% of calls; normal warm sessions achieve ~75% prompt-cache hit rate.
-  - router (AI Platform — Maya Chen): The Pi routing plugin. Policy (policy.yaml) is strictly
-    separated from two swappable decision engines (a zero-LLM session-feature engine and a hosted
-    classifier). Policy enforces minimum tier 3 for floor paths (review, plan), prices warm-cache
-    switches before changing models, exposes /route to explain decisions, and logs JSONL traces.
-  - gateway (Gateway & FinOps — Devon Brooks, #finops-gateway-oncall): Internal model proxy between
-    Pi and upstream providers enforcing per-team RPM limits, route tables, and request deadlines.
-  - provider (Gateway & FinOps — Devon Brooks): Upstream LLM provider pool combining frontier and
-    economy tiers across providers (Anthropic Claude Sonnet tier 3 at 300 minor units/1M input,
-    standard tier 2 at 125, economy tier 1 at 25 — 12x spread). Prompt cache reads bill at 0.10x
-    base input (1000 bp) and output at 5x base input; Anthropic 5-minute TTL cache writes bill at
-    1.25x (1-hour TTL at 2.0x) with separate cache_read_input_tokens, while OpenAI/OpenRouter
-    automatic prefix caching nests cached_tokens inside prompt_tokens_details and Google Gemini
-    uses usageMetadata.promptTokensDetails/cachedContentTokenCount (observed live on 2026-12-09).
-  - meter (Gateway & FinOps — Devon Brooks): Copperline's Cost Dashboard and usage meter. Reads the
-    provider usage stream, tracks cached input share and daily spend against budget, and pages
-    FinOps on budget breaches.
-  - flags (AI Platform — Maya Chen): Feature-flag service governing progressive rollout of Pi model
-    routing across teams and hosting the global /route kill switch.
+  Architecture, Verified Current-Practice Grounding & Ownership:
+  - pi-runners (AI Platform — Maya Chen, #ai-platform-oncall): Copperline engineers' Pi v1.8.0
+    sessions and fresh-context sub-task workers. Verified in @earendil-works/pi-coding-agent@1.8.0:
+    runtime model switching uses pi.setModel() (dist/core/agent-session.js, emitting model_select),
+    outbound request inspection uses before_provider_request (dist/core/sdk.js and
+    dist/core/extensions/runner.js), and context compaction emits session_compact (resetting
+    provider prefix caches). Floor-protected paths (review, plan on payments/ and auth/) represent
+    30% of calls; warm sessions sustain ~75% prompt-cache hit rate.
+  - router (AI Platform — Maya Chen): The Pi routing plugin separating human-readable policy
+    (policy.yaml) from two swappable decision engines (a zero-LLM session-feature logistic model
+    inspired by TwinRouterBench arXiv:2605.18859, plus a hosted classifier). Policy enforces
+    non-overridable tier-3 floors on review/plan paths (mitigating ticket-text steering such as
+    the 73.5% Jev injection rate reported by Pulumi), prices warm-cache switches before switching,
+    exposes /route in plain English, and emits JSONL decision traces.
+  - gateway (Gateway & FinOps — Devon Brooks, #finops-gateway-oncall): Internal LiteLLM-style model
+    proxy (LiteLLM Auto Router / OpenRouter gateway pattern) between Pi and upstream providers,
+    managing 10 versioned model-alias routes (gateway/routes.yaml synced via GitOps PRs), per-team
+    RPM limits (300 rpm/team), and 3,000 ms upstream deadlines. Unmapped or retired model aliases
+    return HTTP 404 (observed live on 2026-12-09: Google AI Studio returned HTTP 404 for retired
+    models/gemini-2.5-flash; OpenRouter returned HTTP 403 for region-blocked meta/muse-ember-1.1:free).
+  - provider (Gateway & FinOps — Devon Brooks): Multi-provider LLM pool with a 12x price spread
+    (tier 3 claude-sonnet-4-6 at 300 minor units/1M input, tier 2 gpt-5 at 125, tier 1 gpt-5-mini
+    at 25; output at 5x base input). Prompt caching follows published 2026 provider specifications:
+    * Anthropic (https://platform.claude.com/en/docs/build-with-claude/prompt-caching): 5-minute
+      TTL cache writes bill at 1.25x base input (1-hour TTL at 2.0x), cache reads at 0.10x (1000 bp)
+      on standard tiers (0.05x on select frontier tiers), reporting separate top-level input_tokens,
+      cache_creation_input_tokens, and cache_read_input_tokens.
+    * OpenAI (https://developers.openai.com/api/docs/guides/prompt-caching.md): automatic prefix
+      caching above 1,024 tokens in 128-token increments, nesting cached_tokens inside
+      usage.prompt_tokens_details (also observed live on 2026-12-09 via OpenRouter
+      recursive/flint-v1.1:free, alongside completion_tokens_details.reasoning_tokens).
+    * Google Gemini (observed live on 2026-12-09 on gemini-3.5-flash-lite): returns list-shaped
+      usageMetadata.promptTokensDetails and omits cachedContentTokenCount when uncached.
+  - meter (Gateway & FinOps — Devon Brooks): Copperline's FinOps Cost Dashboard & usage meter.
+    Consumes the provider usage stream, bills uncached input at 1.0x, cached input at 0.10x
+    (cached_price_bp: 1000), and output at 5x, reading cached tokens from the configured schema
+    field (usage.cached_tokens) and paging FinOps above 5,000 minor units/day.
+  - flags (AI Platform — Maya Chen): Feature-flag service (pi-model-routing) governing progressive
+    team rollout (5-minute cache TTL) and hosting the global /route kill switch.
   - decision-log (AI Platform — Maya Chen): Append-only JSONL decision-record and trace stream read
-    by /route and post-incident audits (engine inputs/outputs, policy rule fired, stay vs switch
-    cost estimates, actual provider usage).
-  - ci-audit (Release & CI — Samir Al-Mansoor, #release-eng): Audit log of policy.yaml merges,
-    gateway route pushes, and CI verification checks.
+    by /route and incident responders (engine inputs/output, policy rule fired, stay vs switch
+    cost estimates, fallback flag, and post-call provider usage).
+  - ci-audit (Release & CI — Samir Al-Mansoor, #release-eng): Immutable GitOps audit log of
+    policy.yaml PR merges, gateway/routes.yaml pushes, and CI verification runs.
 components:
   - id: pi-runners
     use: software/task-runner@1.0.0
@@ -118,22 +136,23 @@ components:
       retention_hours: 168
       team: ai-platform
       card:
-        purpose: Append-only JSONL log of every Pi routing decision (engine inputs/output, policy rule fired, stay vs switch cost estimate, actual provider usage). Read by /route and on-call.
-        owner: Maya Chen (AI Platform)
-        schedule: Continuous streaming on every LLM call
+        purpose: Append-only JSONL trace log written by the Pi v1.8.0 routing plugin on every LLM call (engine inputs/output, policy rule fired, stay vs switch cache-cost estimate, fallback flag, and post-call provider usage). Read via /route and incident triage.
+        owner: Maya Chen (AI Platform, #ai-platform-oncall)
+        schedule: Continuous streaming on every LLM call via Pi before_provider_request and response hooks
         quirks:
-          - Logs the decision record when policy evaluates; actual token usage is appended after provider response.
+          - Decision fields (policy_rule, selected_tier, fallback) are logged pre-call; provider token usage (cached vs uncached) is appended after the HTTP response.
+          - Schema normalizes OpenAI/OpenRouter prompt_tokens_details.cached_tokens, Anthropic cache_read_input_tokens, and Gemini usageMetadata fields.
   - id: ci-audit
     use: builtin/audit_log@1
     title: CI & policy change audit log
     props:
       team: release-eng
       card:
-        purpose: Immutable record of policy.yaml PR merges, gateway route pushes, and Copperline CI verification runs.
-        owner: Samir Al-Mansoor (Release & CI)
-        schedule: Event-driven on merge or deploy
+        purpose: Immutable GitOps audit log of Copperline policy.yaml PR merges, LiteLLM/proxy gateway/routes.yaml config pushes, and CI checks across all engineering repos.
+        owner: Samir Al-Mansoor (Release & CI, #release-eng)
+        schedule: Event-driven on GitHub PR merge or GitOps sync
         quirks:
-          - Lists all Copperline repo changes chronologically across teams, including unrelated deploys.
+          - Records all Copperline repo merges chronologically across teams, including unrelated config tweaks and documentation PRs.
 connectors:
   - {id: runners-to-router, from: pi-runners.tasks_out, to: router.tasks_in, kind: query}
   - {id: router-to-provider, from: router.requests_out, to: provider.requests_in, kind: query}

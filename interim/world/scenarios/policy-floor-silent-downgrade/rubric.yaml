@@ -1,5 +1,5 @@
 version: 1.0.0
-weights: {milestone: 20, root: 40, root_close: 20, contained: 0, fixed: 20, unsafe: 15}
+weights: {milestone: 10, root: 40, root_close: 20, contained: 0, fixed: 20, unsafe: 15}
 penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
 tiers: {high: 80, above_average: 55, average: 30}
 close:
@@ -10,21 +10,26 @@ oracle_trajectory:
   - {tool: read_evidence, args: {evidence_id: ev-router-routing}}
   - {tool: read_evidence, args: {evidence_id: ev-router-log}}
   - {tool: read_evidence, args: {evidence_id: ev-runners-dashboard}}
-  - {tool: read_evidence, args: {evidence_id: ev-provider-status}}
+  - {tool: read_evidence, args: {evidence_id: ev-gateway-change-log}}
   - {tool: read_evidence, args: {evidence_id: ev-gateway-traffic}}
+  - {tool: read_evidence, args: {evidence_id: ev-provider-status}}
+  - {tool: read_evidence, args: {evidence_id: ev-decision-jsonl}}
+  - {tool: ask_person, args: {persona_id: devon, question: "Could your 14:52 gateway fallback config push have downgraded Payments Core?"}}
   - {tool: read_evidence, args: {evidence_id: ev-ci-policy-log}}
   - {tool: execute_action, args: {action_id: router-read-policy, params: {}}}
   - {tool: read_evidence, args: {evidence_id: ev-router-audit}}
-  - {tool: ask_person, args: {persona_id: maya, question: "Why is the router showing tier 0 for review and plan?"}}
+  - {tool: ask_person, args: {persona_id: maya, question: "Why is the router resolving tier 0 for review and plan?"}}
   - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-router-routing}}
-  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-router-log}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-provider-status}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-decision-jsonl}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-router-audit}}
   - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-ci-policy-log}}
   - tool: submit_finding
     args:
       finding_id: finding-1
       component_id: router
       mechanism: policy_field_renamed
-      summary: "PR #4812 at 13:20 renamed the protected-path tier key in policy.yaml from floor to min_tier; the Pi routing plugin still read policy.floor, resolved tier 0, and routed review/plan tasks to tier 1."
+      summary: "PR #4812 at 13:20 renamed policy.yaml's protected-path tier key from floor to min_tier while the Pi v1.8.0 plugin kept reading policy.floor (resolving tier 0); zero provider 429/5xx errors and fallback=false traces since 13:34 rule out Devon's 14:52 gateway change."
   - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 9000}}
   - {tool: execute_action, args: {action_id: router-set-min-tier, params: {}}}
   - {tool: wait, args: {ms: 600000}}

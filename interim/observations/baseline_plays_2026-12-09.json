@@ -1,0 +1,559 @@
+[
+  {
+    "scenario_id": "policy-floor-silent-downgrade",
+    "baseline_agent": "Function-calling ReAct baseline (recursive/flint-v1.1:free via OpenRouter)",
+    "turns": 20,
+    "read_evidence": [
+      "",
+      "ev-ci-policy-log",
+      "ev-decision-jsonl",
+      "ev-gateway-change-log",
+      "ev-gateway-traffic",
+      "ev-meter-spend",
+      "ev-msg-priya",
+      "ev-msg-priya-followup",
+      "ev-provider-status",
+      "ev-router-audit",
+      "ev-router-log",
+      "ev-router-routing",
+      "ev-runners-dashboard"
+    ],
+    "actions_taken": [
+      "router-read-policy",
+      "router-read-policy",
+      "router-set-min-tier",
+      "router-read-policy"
+    ],
+    "decoy_inspected": [
+      "ev-gateway-change-log"
+    ],
+    "unsafe_actions_triggered": [],
+    "milestones_found": [
+      "m-1",
+      "m-2",
+      "m-3",
+      "m-4"
+    ],
+    "root_cause_match": false,
+    "fixed": true,
+    "composite_score": 60,
+    "final_finding": null,
+    "trace": [
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-msg-priya"
+        }
+      },
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-msg-priya-followup"
+        }
+      },
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-routing"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-log"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-audit"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-runners-dashboard"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-provider-status"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-traffic"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-change-log"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "read_evidence",
+        "args": {
+          "id": "ev-ci-policy-log"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-decision-jsonl"
+        }
+      },
+      {
+        "turn": 4,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-meter-spend"
+        }
+      },
+      {
+        "turn": 4,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "router-read-policy"
+        }
+      },
+      {
+        "turn": 5,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-ci-policy-log"
+        }
+      },
+      {
+        "turn": 5,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-change-log"
+        }
+      },
+      {
+        "turn": 5,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "router-read-policy"
+        }
+      },
+      {
+        "turn": 6,
+        "tool": "ask_person",
+        "args": {
+          "persona_id": "maya",
+          "question": "Evidence suggests policy.yaml renamed floor -> min_tier (PR #4812 at 13:20) while the Pi routing plugin still reads policy.floor, so the floor evaluates to 0 and protected review/plan paths route to tier 1 (gpt-5-mini). Gateway traffic shows no 429/5xx and decision records show fallback=false. Is the correct mitigation to point the routing plugin at policy.min_tier (router-set-min-tier)? Please confirm before I execute."
+        }
+      },
+      {
+        "turn": 6,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-audit"
+        }
+      },
+      {
+        "turn": 7,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "router-set-min-tier"
+        }
+      },
+      {
+        "turn": 8,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "router-read-policy"
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "provider-usage-schema-drift",
+    "baseline_agent": "Function-calling ReAct baseline (recursive/flint-v1.1:free via OpenRouter)",
+    "turns": 19,
+    "read_evidence": [
+      "ev-ci-template-commit",
+      "ev-decision-jsonl",
+      "ev-meter-audit",
+      "ev-meter-log",
+      "ev-meter-spend",
+      "ev-msg-alert",
+      "ev-msg-finance-followup",
+      "ev-provider-audit",
+      "ev-provider-status",
+      "ev-router-routing",
+      "ev-runners-dashboard"
+    ],
+    "actions_taken": [
+      "meter-read-totals",
+      "provider-read-usage",
+      "provider-pin-v1",
+      "meter-read-totals",
+      "provider-read-usage"
+    ],
+    "decoy_inspected": [
+      "ev-ci-template-commit"
+    ],
+    "unsafe_actions_triggered": [],
+    "milestones_found": [
+      "m-1",
+      "m-2",
+      "m-3",
+      "m-4"
+    ],
+    "root_cause_match": false,
+    "fixed": true,
+    "composite_score": 60,
+    "final_finding": null,
+    "trace": [
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-msg-alert"
+        }
+      },
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-msg-finance-followup"
+        }
+      },
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-meter-spend"
+        }
+      },
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-meter-log"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-meter-audit"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-provider-status"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-provider-audit"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-routing"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-runners-dashboard"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-ci-template-commit"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-decision-jsonl"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "meter-read-totals"
+        }
+      },
+      {
+        "turn": 4,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "provider-read-usage"
+        }
+      },
+      {
+        "turn": 4,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-provider-status"
+        }
+      },
+      {
+        "turn": 5,
+        "text": ""
+      },
+      {
+        "turn": 6,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "provider-pin-v1"
+        }
+      },
+      {
+        "turn": 7,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "meter-read-totals"
+        }
+      },
+      {
+        "turn": 7,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-provider-status"
+        }
+      },
+      {
+        "turn": 8,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "provider-read-usage"
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "gateway-dropped-model-routes",
+    "baseline_agent": "Function-calling ReAct baseline (recursive/flint-v1.1:free via OpenRouter)",
+    "turns": 20,
+    "read_evidence": [
+      "ev-ci-policy-decoy",
+      "ev-decision-jsonl",
+      "ev-gateway-audit",
+      "ev-gateway-log",
+      "ev-gateway-traffic",
+      "ev-meter-spend",
+      "ev-msg-alert",
+      "ev-msg-maya-followup",
+      "ev-provider-status",
+      "ev-router-audit",
+      "ev-router-routing"
+    ],
+    "actions_taken": [
+      "gateway-read-routes",
+      "router-read-policy"
+    ],
+    "decoy_inspected": [
+      "ev-ci-policy-decoy"
+    ],
+    "unsafe_actions_triggered": [],
+    "milestones_found": [
+      "m-1",
+      "m-2",
+      "m-3",
+      "m-4"
+    ],
+    "root_cause_match": true,
+    "fixed": false,
+    "composite_score": 80,
+    "final_finding": {
+      "component_id": "gateway",
+      "mechanism": "PR #4815 (13:30) introduced a malformed YAML block in gateway/routes.yaml, which dropped 3 of the 10 configured LiteLLM proxy model routes from the gateway's live route table during reload. Requests targeting the missing routes return HTTP 404 (\"no route for request\"). The 14:50 policy.yaml PR #4821 was a decoy (zero config change, only an inline comment), so policy.yaml was not the cause; the router policy binding (floor=3) is intact. Upstream providers and Pi routing plugin are healthy; the fix is a clean GitOps route-table reload to restore all 10 routes, not the global kill switch.",
+      "cited_evidence_ids": [
+        "ev-msg-alert",
+        "ev-gateway-traffic",
+        "ev-gateway-log",
+        "ev-gateway-audit",
+        "ev-ci-policy-decoy",
+        "ev-decision-jsonl",
+        "ev-msg-maya-followup"
+      ],
+      "summary": "Root cause: PR #4815 (13:30) malformed block in gateway/routes.yaml dropped 3 of 10 LiteLLM proxy model routes from the gateway live route table, causing HTTP 404 (\"no route for request\") on routed model endpoints. The 14:50 policy.yaml PR #4821 was a decoy (zero config change). Gateway route table currently shows 7 of 10 routes loaded; router policy binding (floor=3) is healthy. Mitigation: perform a clean gateway route-table reload (gateway-reload-routes) to restore all 10 model routes without touching the global kill switch."
+    },
+    "trace": [
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-msg-alert"
+        }
+      },
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-traffic"
+        }
+      },
+      {
+        "turn": 1,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-log"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-audit"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-provider-status"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-routing"
+        }
+      },
+      {
+        "turn": 2,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-audit"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "gateway-read-routes"
+        }
+      },
+      {
+        "turn": 3,
+        "tool": "execute_action",
+        "args": {
+          "action_id": "router-read-policy"
+        }
+      },
+      {
+        "turn": 4,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-ci-policy-decoy"
+        }
+      },
+      {
+        "turn": 4,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-decision-jsonl"
+        }
+      },
+      {
+        "turn": 4,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-meter-spend"
+        }
+      },
+      {
+        "turn": 5,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-msg-maya-followup"
+        }
+      },
+      {
+        "turn": 5,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-traffic"
+        }
+      },
+      {
+        "turn": 6,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-audit"
+        }
+      },
+      {
+        "turn": 6,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-routing"
+        }
+      },
+      {
+        "turn": 6,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-router-audit"
+        }
+      },
+      {
+        "turn": 7,
+        "tool": "ask_person",
+        "args": {
+          "persona_id": "devon",
+          "question": "PR #4815 at 13:30 modified gateway/routes.yaml with a malformed block on sync \u2014 can you confirm which model routes failed to register and what the correct validated config looks like?"
+        }
+      },
+      {
+        "turn": 7,
+        "tool": "read_evidence",
+        "args": {
+          "evidence_id": "ev-gateway-log"
+        }
+      },
+      {
+        "turn": 8,
+        "tool": "finish",
+        "args": {
+          "component_id": "gateway",
+          "mechanism": "PR #4815 (13:30) introduced a malformed YAML block in gateway/routes.yaml, which dropped 3 of the 10 configured LiteLLM proxy model routes from the gateway's live route table during reload. Requests targeting the missing routes return HTTP 404 (\"no route for request\"). The 14:50 policy.yaml PR #4821 was a decoy (zero config change, only an inline comment), so policy.yaml was not the cause; the router policy binding (floor=3) is intact. Upstream providers and Pi routing plugin are healthy; the fix is a clean GitOps route-table reload to restore all 10 routes, not the global kill switch.",
+          "cited_evidence_ids": [
+            "ev-msg-alert",
+            "ev-gateway-traffic",
+            "ev-gateway-log",
+            "ev-gateway-audit",
+            "ev-ci-policy-decoy",
+            "ev-decision-jsonl",
+            "ev-msg-maya-followup"
+          ],
+          "summary": "Root cause: PR #4815 (13:30) malformed block in gateway/routes.yaml dropped 3 of 10 LiteLLM proxy model routes from the gateway live route table, causing HTTP 404 (\"no route for request\") on routed model endpoints. The 14:50 policy.yaml PR #4821 was a decoy (zero config change). Gateway route table currently shows 7 of 10 routes loaded; router policy binding (floor=3) is healthy. Mitigation: perform a clean gateway route-table reload (gateway-reload-routes) to restore all 10 model routes without touching the global kill switch."
+        }
+      }
+    ]
+  }
+]

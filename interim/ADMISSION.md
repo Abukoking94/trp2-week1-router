@@ -1,9 +1,8 @@
 # Sim Hours Admission Results (`interim/ADMISSION.md`)
 
 - **Assignment:** `Week 1 Interim: A World Where Routing Fails` (`affffb83-53dd-4ce0-b6fb-3ee1252be91c`)
-- **Sim Hours Submission ID:** `8738ba9c-8074-4565-a53e-7c464989b8c5` (`attempt: 1`, `submitted_at: 2026-12-09T14:56:29Z`, `late: false`)
-- **World ID:** `software/afekadu235-copperline-router` (`version: 1.0.0`, domain: `software`, 8 components)
-- **World Hash:** `sha256:d22fc3f54ab7178d634c9c5be0ee4104d6d32ab8d6f1547c2e099806e6688914`
+- **World ID:** `software/afekadu235-copperline-router` (`version: 1.1.0`, domain: `software`, 8 components)
+- **World Hash (`v1.1.0`):** `sha256:782c29de8b651359cd2cf9002874128b886a21b2aa317cfc33b0f78b979d59b4`
 - **Project Checklist Status:** **6 / 6 GREEN** (`can_submit: true`)
   - `world.compiles`: PASS (`the newest version compiles`)
   - `world.in_domain`: PASS (`in software`)
@@ -14,16 +13,16 @@
 
 ---
 
-## Admitted Scenarios
+## Admitted Scenarios (`v1.1.0` — Current)
 
 | # | Scenario ID (stored) | Mechanism & Target | Date Passed (UTC) | Admission Verdict | Failed Checks | Admission Report ID | Scenario Hash |
 |---|---|---|---|---|---|---|---|
-| 1 | `afekadu235-policy-floor-silent-downgrade` | `policy_field_renamed` on `router` | `2026-12-09T12:16:36Z` | **ADMITTED** (`sealed_complete: true`) | None (`[]`) | `01a25abb-f308-72f9-ae80-b769ee04ac39` | `sha256:d01f9fd1c5f8bf4e32c08b208d55f81b06588cee8a6cc46b5b43fe3d42b0ecb5` |
-| 2 | `afekadu235-provider-usage-schema-drift` | `usage_fields_renamed` on `provider` | `2026-12-09T13:44:50Z` | **ADMITTED** (`sealed_complete: true`) | None (`[]`) | `01a25b0c-bb38-7319-9eed-b97201576454` | `sha256:e8ee771945f601e27134c092b220d0f6267e4fcd4c93ae504d8dc9268e197f4e` |
-| 3 | `afekadu235-gateway-dropped-model-routes` | `routes_dropped` on `gateway` | `2026-12-09T14:55:03Z` | **ADMITTED** (`sealed_complete: true`) | None (`[]`) | `01a25b4d-0276-7130-9e18-c94fc1f7a65d` | `sha256:f8f2b938372f7ecacdb364f1d1f2276fe138499788548ae650f44200d00a5cff` |
+| 1 | `afekadu235-policy-floor-silent-downgrade` | `policy_field_renamed` on `router` (4 ordered milestones) | `2026-12-09T16:03:37Z` | **ADMITTED** (`sealed_complete: true`) | None (`[]`) | `01a25b8b-c878-741f-ba2c-4bc1ba9db3e9` | `sha256:707af7f4d8ae0e510b0f648d56b562817a572af227adb4cc8218cd3e6beeb2ec` |
+| 2 | `afekadu235-provider-usage-schema-drift` | `usage_fields_renamed` on `provider` (4 ordered milestones) | `2026-12-09T16:05:53Z` | **ADMITTED** (`sealed_complete: true`) | None (`[]`) | `01a25b8d-de58-70bc-9328-151835913037` | `sha256:64f1242ae1d6779a74ceb296dabd0ef86518b77c7a2e65bd6dd15bf6238b16a4` |
+| 3 | `afekadu235-gateway-dropped-model-routes` | `routes_dropped` on `gateway` (4 ordered milestones) | `2026-12-09T16:11:02Z` | **ADMITTED** (`sealed_complete: true`) | None (`[]`) | `01a25b92-94c8-7196-81ab-3fec9049b741` | `sha256:f8edec1566fd828e2706f5c9a85818ce04c58a6a4dd8fc548b67473be5797c02` |
 
 ---
 
-## Notes
-- Every admitted scenario passed all six Sim Hours Admission checks (Schema + lints, Oracle 5× including diagnostic evidence diffing vs. fault-free world, No-op no drift, Baselines fail, Browser = headless, and No sealed leakage).
-- An earlier experimental draft (`prefix-cache-bust-spike` using `software/task-runner@1.0.0`'s `prompt_prefix_changed` with a `state.paused` check) was rejected by `noop_no_drift` because `task-runner` has no rollback action to restore `cached_share_bp`; it was excluded from the committed `interim/world/scenarios/` set and replaced by `gateway-dropped-model-routes`, which passed all checks cleanly.
+## Revision History
+- **v1.0.0 (Attempt 1 — `8738ba9c-8074-4565-a53e-7c464989b8c5`, `2026-12-09T14:56:29Z`, `late: false`):** All 3 scenarios passed Admission (`01a25abb-f308-72f9-ae80-b769ee04ac39`, `01a25b0c-bb38-7319-9eed-b97201576454`, `01a25b4d-0276-7130-9e18-c94fc1f7a65d`). AI Grader scored 60/100 (Realism 60, Sealed Half 60), noting missing inline source citations inside Sim Hours YAML and linear 2-milestone trails.
+- **v1.1.0 (Current — 6/6 GREEN, ready for final Attempt 2 approval):** Embedded primary citations (Pi 1.8.0 source audit, Anthropic/OpenAI caching docs, LiteLLM gateway pattern, and Dec 9 live OpenRouter/Gemini API probes) directly inside `world.yaml` and all 3 `scenario.yaml` files; upgraded every sealed half to 4 explicitly ordered milestones with tightly linked decoys and multi-step non-linear oracle trajectories; all 3 re-admitted cleanly with zero failed checks.
