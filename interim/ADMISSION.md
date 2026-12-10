@@ -1,6 +1,7 @@
 # Sim Hours Admission Results (`interim/ADMISSION.md`)
 
 - **Assignment:** `Week 1 Interim: A World Where Routing Fails` (`affffb83-53dd-4ce0-b6fb-3ee1252be91c`)
+- **Sim Hours Submission ID (Attempt 2 — `v1.1.0`):** `5c48e333-a829-43bb-a9b9-17da631c3ba8` (`submitted_at: 2026-12-10T11:55:00Z`, `late: false`)
 - **World ID:** `software/afekadu235-copperline-router` (`version: 1.1.0`, domain: `software`, 8 components)
 - **World Hash (`v1.1.0`):** `sha256:782c29de8b651359cd2cf9002874128b886a21b2aa317cfc33b0f78b979d59b4`
 - **Project Checklist Status:** **6 / 6 GREEN** (`can_submit: true`)
@@ -25,4 +26,4 @@
 
 ## Revision History
 - **v1.0.0 (Attempt 1 — `8738ba9c-8074-4565-a53e-7c464989b8c5`, `2026-12-09T14:56:29Z`, `late: false`):** All 3 scenarios passed Admission (`01a25abb-f308-72f9-ae80-b769ee04ac39`, `01a25b0c-bb38-7319-9eed-b97201576454`, `01a25b4d-0276-7130-9e18-c94fc1f7a65d`). AI Grader scored 60/100 (Realism 60, Sealed Half 60), noting missing inline source citations inside Sim Hours YAML and linear 2-milestone trails.
-- **v1.1.0 (Current — 6/6 GREEN, ready for final Attempt 2 approval):** Embedded primary citations (Pi 1.8.0 source audit, Anthropic/OpenAI caching docs, LiteLLM gateway pattern, and Dec 9 live OpenRouter/Gemini API probes) directly inside `world.yaml` and all 3 `scenario.yaml` files; upgraded every sealed half to 4 explicitly ordered milestones with tightly linked decoys and multi-step non-linear oracle trajectories; all 3 re-admitted cleanly with zero failed checks.
+- **v1.1.0 (Attempt 2 — `5c48e333-a829-43bb-a9b9-17da631c3ba8`, `2026-12-10T11:55:00Z`, `late: false`):** Embedded primary citations (Pi 1.8.0 source audit, Anthropic/OpenAI caching docs, LiteLLM gateway pattern, and Dec 9 live OpenRouter/Gemini API probes) directly inside `world.yaml` and all 3 `scenario.yaml` files; upgraded every sealed half to 4 explicitly ordered milestones with tightly linked decoys and multi-step non-linear oracle trajectories; all 3 re-admitted cleanly with zero failed checks and submitted on time.
