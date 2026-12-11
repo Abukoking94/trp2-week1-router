@@ -109,6 +109,15 @@ class CopperlinePiAgent(BaseInstalledAgent):
             if local_path.exists():
                 await environment.upload_file(local_path, container_path)
 
+        # Ensure `yaml` and `typebox` resolve cleanly from /opt/copperline-router/plugin
+        await self.exec_as_agent(
+            environment,
+            command=(
+                ". ~/.nvm/nvm.sh; "
+                f"npm install --prefix {REMOTE_ROUTER_DIR}/plugin --no-audit --no-fund --omit=dev yaml"
+            ),
+        )
+
     async def run(
         self,
         instruction: str,
@@ -148,6 +157,7 @@ class CopperlinePiAgent(BaseInstalledAgent):
         cmd = (
             f'inst_val="${inst_var}"; unset {inst_var}; '
             f". ~/.nvm/nvm.sh; "
+            f'export NODE_PATH="$(npm root -g)/@earendil-works/pi-coding-agent/node_modules:$(npm root -g):${{NODE_PATH:-}}"; '
             f"mkdir -p {shlex.quote(str(session_dir))}; "
             f'printf "%s" "$inst_val" | '
             f"pi --print --mode json --session-dir {shlex.quote(str(session_dir))} "

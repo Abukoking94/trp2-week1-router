@@ -100,26 +100,45 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           TASK="${{ inputs.task_name }}"
-          if grep -q "${TASK}" HELDOUT.md; then
-            echo "ERROR: ${TASK} is in HELDOUT.md! Pick a non-held-out task for tuning."
-            exit 1
+          if [ "${TASK}" = "auto" ] || [ -z "${TASK}" ]; then
+            echo "Selecting 1 non-held-out tuning task from swe-rebench/swe-rebench-leaderboard..."
+            harbor run \
+              --dataset "swe-rebench/swe-rebench-leaderboard" \
+              --exclude-task-name "nesquena__hermes-webui-330_interface" \
+              --exclude-task-name "pyinfra-dev__pyinfra-1679_interface" \
+              --exclude-task-name "copier-org__copier-2646" \
+              --exclude-task-name "olofk__fusesoc-776_interface" \
+              --exclude-task-name "sigma67__ytmusicapi-909_interface" \
+              --n-tasks 1 \
+              --agent "eval.copperline_pi_agent:CopperlinePiAgent" \
+              --ak "mode=routed" \
+              --ak "engine=${{ inputs.engine }}" \
+              --skip-credential-checks \
+              --jobs-dir "jobs/tuning_auto" || true
+            JOB_SEARCH="jobs/tuning_auto"
+          else
+            if grep -q "${TASK}" HELDOUT.md; then
+              echo "ERROR: ${TASK} is in HELDOUT.md! Pick a non-held-out task for tuning."
+              exit 1
+            fi
+            harbor run \
+              --task "swe-rebench/${TASK}" \
+              --agent "eval.copperline_pi_agent:CopperlinePiAgent" \
+              --ak "mode=routed" \
+              --ak "engine=${{ inputs.engine }}" \
+              --skip-credential-checks \
+              --jobs-dir "jobs/tuning_${TASK}" || true
+            JOB_SEARCH="jobs/tuning_${TASK}"
           fi
-          harbor run \
-            --task "swe-rebench/${TASK}" \
-            --agent "eval.copperline_pi_agent:CopperlinePiAgent" \
-            --ak "mode=routed" \
-            --ak "engine=${{ inputs.engine }}" \
-            --skip-credential-checks \
-            --jobs-dir "jobs/tuning_${TASK}" || true
-          mkdir -p "artifact_out/tuning/${TASK}"
-          TRIAL_DIR=$(find "jobs/tuning_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          mkdir -p "artifact_out/tuning"
+          TRIAL_DIR=$(find "${JOB_SEARCH}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
           if [ -n "${TRIAL_DIR}" ]; then
-            cp -f "${TRIAL_DIR}/result.json" "artifact_out/tuning/${TASK}/result.json" || true
-            cp -f "${TRIAL_DIR}/config.json" "artifact_out/tuning/${TASK}/config.json" || true
-            cp -f "${TRIAL_DIR}/verifier/reward.txt" "artifact_out/tuning/${TASK}/reward.txt" || true
-            cp -f "${TRIAL_DIR}/agent/copperline-decisions.jsonl" "artifact_out/tuning/${TASK}/copperline-decisions.jsonl" || true
-            cp -f "${TRIAL_DIR}/agent/pi-events.jsonl" "artifact_out/tuning/${TASK}/pi-events.jsonl" || true
-            cp -f "${TRIAL_DIR}/agent/pi-stderr.log" "artifact_out/tuning/${TASK}/pi-stderr.log" || true
+            cp -f "${TRIAL_DIR}/result.json" "artifact_out/tuning/result.json" || true
+            cp -f "${TRIAL_DIR}/config.json" "artifact_out/tuning/config.json" || true
+            cp -f "${TRIAL_DIR}/verifier/reward.txt" "artifact_out/tuning/reward.txt" || true
+            cp -f "${TRIAL_DIR}/agent/copperline-decisions.jsonl" "artifact_out/tuning/copperline-decisions.jsonl" || true
+            cp -f "${TRIAL_DIR}/agent/pi-events.jsonl" "artifact_out/tuning/pi-events.jsonl" || true
+            cp -f "${TRIAL_DIR}/agent/pi-stderr.log" "artifact_out/tuning/pi-stderr.log" || true
             echo "=== result.json ==="
             cat "${TRIAL_DIR}/result.json" || true
             echo "=== copperline-decisions.jsonl ==="
