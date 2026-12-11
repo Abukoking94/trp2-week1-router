@@ -70,3 +70,58 @@ Every figure below is derived directly from committed files under `runs/heldout/
    - **Cache preservation works:** `Best` achieved the **highest average prompt cache hit rate (`40.7%`)** across all three configs (reaching **69.7%** on `olofk__fusesoc-776_interface` and **61.8%** on `nesquena__hermes-webui-330_interface`), compared to `4.8%` on `A` and `38.6%` on `B`.
    - **Pre-switch estimate accuracy:** Mean absolute error between pre-call reference cost estimates and provider-reported actuals was **`$0.00025`–`$0.00032` per call** on stable sessions (`$0.0021` on sessions with failed/switched calls).
    - **Why `Best` had higher total Ref USD than `A` ($0.0436 vs $0.0128):** Not because routing was more expensive per turn, but because `A` died almost immediately from Gemini Flash's stricter free-tier RPM/RPD cap (only **10 total assistant calls** across all 5 tasks) whereas `Best` completed **53 calls** across all 5 tasks (`$0.00082/call` on `Best` vs. `$0.00128/call` on `A` — **36% lower reference cost per call**!).
+
+---
+
+## 5. Switch Economics: Pre-Call Estimate vs. Actual Audit
+
+Every `Best` decision logs both `estimatedNextCallRefUsd` (before the call) and `actualRefUsd` / `estimateErrorRefUsd` (after `message_end` receives normalized provider usage). Across the 5 committed `runs/heldout/Best/` traces:
+
+| Task | Decisions | Switches | Mean \|Est Err\| (Ref USD) | Notes on Estimate Error |
+| :--- | :---: | :---: | :---: | :--- |
+| `nesquena__hermes-webui-330_interface` | 15 | 0 | `$0.000245` | Tight calibration on warm `flash-lite` session (61.8% cache hit). |
+| `olofk__fusesoc-776_interface` | 18 | 0 | `$0.000298` | Tight calibration on warm `flash-lite` session (69.7% cache hit). |
+| `copier-org__copier-2646` | 3 | 0 | `$0.000322` | Early HTTP 429 termination on turn 2 (`actualRefUsd = 0`). |
+| `pyinfra-dev__pyinfra-1679_interface` | 9 | 2 | `$0.002148` | Larger error driven by OpenRouter HTTP 429 retry (`actual = 0`) and cross-provider switch. |
+| `sigma67__ytmusicapi-909_interface` | 8 | 1 | `$0.002083` | Larger error driven by Turn 7 `flash-lite -> flash` HTTP 400 (`actual = 0`). |
+
+---
+
+## 6. Context Integrity & Offline Engine-Swap Replay Verification
+
+Verified programmatically via `cd plugin && npm test` (`plugin/test/replayAndIntegrity.test.ts` — 18/18 tests passing):
+
+- **Prefix-hash stability (`100.0%`):** Across all 5 committed `Best` traces, once a session's prefix exceeds 3,000 tokens (filling the 4 KB `prefixHash` window observed read-only in `before_provider_request`), **100.0% of consecutive same-model continuations kept the exact same SHA-256 prefix hash** (`825143f2cae3` for 12 consecutive calls on `hermes-webui`; `58e6c9653d50` for 15 consecutive calls on `fusesoc`; `c03f79e48cf2` across 7 calls on `pyinfra`, even after a Turn 4 OpenRouter detour and Turn 5 return; `c0c51cd18b8e` across 5 calls on `ytmusicapi`).
+- **Offline swappable-engine replay (same `policy/policy.yaml`):** Replaying all 53 real held-out `Best` decisions offline with `HostedClassifierEngine` swapped in place of `RulesDecisionEngine` (`replayDecisionTrace`) runs cleanly with zero edits to `policy/policy.yaml` and produces counterfactual routing differences while preserving every protected-path floor and cache gate.
+
+---
+
+## 7. Calibrated Claims Table, VP Recommendation & Code Confidence Audit
+
+### A. Claims Table (What the Evidence Supports vs. Does Not Support)
+
+| # | Claim | Status | Concrete Evidence / Limit |
+| :---: | :--- | :---: | :--- |
+| 1 | The plugin separates policy (`policy/policy.yaml`) from swappable decision engines (`rules`, `classifier`) and fails closed on schema drift. | **Verified** | `plugin/test/policyAndScenarios.test.ts` + `plugin/test/replayAndIntegrity.test.ts` (18/18 tests pass; renamed `protected_path_rules` throws `PolicyValidationError`). |
+| 2 | Pre-switch `stayVsSwitch` prices warm prompt caches, compaction resets, effort invalidation, and thinking-block drop penalties. | **Verified** | `plugin/test/estimator.test.ts` reproduces the brief's exact 60k-token stay (3,000) vs. switch (15,000) paradox; `Best` traces log pre-call estimates vs. actuals (`$0.00025–$0.00032` mean abs error on stable runs). |
+| 3 | The plugin loads inside Harbor containers on pinned Pi 1.8.0 and preserves prompt prefixes byte-for-byte. | **Verified** | `5/5` `runs/heldout/Best/*/copperline-decisions.jsonl` contain `plugin_loaded`; `100.0%` prefix-hash stability once prefix ≥ 3,000 tokens; `40.7%` avg cache hit rate (up to `69.7%`). |
+| 4 | Cross-provider retry failover keeps sessions alive during transient provider 503 outages. | **Verified (tuning)** | `runs/tuning/BerriAI__litellm-14715/copperline-decisions.jsonl` Turns 7–8: Gemini HTTP `503` automatically failed over to OpenRouter `nemotron-3-ultra`, completing 67 calls at `89.4%` cache hit rate. |
+| 5 | The router maintains task pass-rate parity with Pinned `A` at lower cost per passed task on SWE-rebench. | **Not Proven (Blocked by Free-Tier Quotas & Bug)** | All three configs (`A`, `B`, `Best`) scored **0/5** on `HELDOUT.md` due to Google AI Studio / OpenRouter free-tier HTTP `429` caps and the Gemini `thought_signature` HTTP `400` on `sigma67__ytmusicapi-909_interface`. Per-call ref cost was 36% lower (`$0.00082` vs `$0.00128`), but **cost per passed task is undefined (`0` passed)**. |
+| 6 | Mid-session step-up from non-thinking `gemini-3.5-flash-lite` to thinking `gemini-3.5-flash` is safe without compaction. | **Refuted** | Directly refuted by `runs/heldout/Best/sigma67__ytmusicapi-909_interface/` Turn 7 (`HTTP 400: Function call is missing a thought_signature`). Requires cross-provider step-up or compaction first. |
+
+### B. Honest Recommendation to Copperline's VP of Engineering
+
+> **Do not roll out dynamic model routing to Copperline's 220 engineers yet.**  
+> Our plugin proves that transparent, cache-preserving, fail-closed routing inside Pi 1.8.0 is practical (100% prefix stability, up to 69.7%–89.4% cache hit rates, 36% lower reference cost per call, working `/route` visibility and kill switch, and live 503 failover). **However**, our held-out evaluation does **not** yet prove pass-rate parity because free-tier API quotas cut trials short at `0/5` passed, and we uncovered a real cross-model thinking-signature failure (`HTTP 400`) when stepping up within Gemini from a non-thinking model to a thinking model. Before deploying to production, Copperline should (1) fix mid-session non-thinking → thinking Gemini upgrades (route cross-provider or compact first) and (2) re-run the exact same `HELDOUT.md` harness on provisioned/paid RPM quotas so pass rate and cost-per-passed-task are measured cleanly.
+
+### C. Code Confidence Equation Audit (`Intent × Guiderails × Verification × Evidence`)
+
+Following Shaukat (2026) and Kapur (2026b):
+
+$$\text{Code Confidence} = \text{Intent} \times \text{Guiderails} \times \text{Verification} \times \text{Evidence}$$
+
+- **Intent (Strong):** Clear written specification in `POLICY.md`, `DESIGN.md`, and `policy/policy.yaml`.
+- **Guiderails (Strong):** Fail-closed schema validation, prompt-immune protected-path floors, read-only `before_provider_request`, `/route off` kill switch, and 18/18 automated tests covering all 3 Wednesday Interim scenarios.
+- **Evidence (Strong for telemetry, incomplete for pass rate):** Every claim is backed by committed Harbor `result.json` files, JSONL decision traces, and reproducible scripts (`aggregate_results.py`), with zero cherry-picking and a calibrated Brier score of **`0.1467`**.
+- **Weakest Term — `Verification` (specifically end-to-end held-out pass-rate verification):** Because free-tier HTTP 429 quotas terminated trials at `0/5` passed across `A`, `B`, and `Best` (and `Best` hit the Gemini `thought_signature` 400 bug on `ytmusicapi`), end-to-end functional correctness of routed patches on held-out SWE-rebench tasks is **not yet verified** — pulling the overall product toward zero for production rollout until fixed and re-verified on unthrottled quotas.
+
