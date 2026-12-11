@@ -34,16 +34,19 @@ export class RulesDecisionEngine implements DecisionEngine {
     const multiFileCount = signals.touchedPaths.length;
 
     // Linear score -> sigmoid probability of needing strong/heavy reasoning
-    let z = -0.35; // slight prior toward economy on trivial tasks
-    z += Math.min(promptTokensEst / 600, 2.0) * 0.65;
+    // Calibrated on non-held-out tuning run (BerriAI__litellm-14715):
+    // Start routine single-issue tasks on cheap tier and rely on live failure signals
+    // (failing tests after cheap edit, consecutive tool failures, repeated edits) to step up.
+    let z = -0.65;
+    z += Math.min(promptTokensEst / 800, 1.8) * 0.55;
     z += Math.min(complexMatches, 5) * 0.45;
     z -= Math.min(simpleMatches, 3) * 0.55;
-    z += hasTraceback ? 0.65 : 0;
-    z += hasCodeFence ? 0.35 : 0;
-    z += multiFileCount >= 3 ? 0.55 : multiFileCount >= 1 ? 0.15 : 0;
-    z += signals.consecutiveToolFailures * 0.75;
-    z += signals.maxRepeatedSameFileEdits >= 2 ? 0.6 : 0;
-    z += signals.stagnantTurns >= 2 ? 0.5 : 0;
+    z += hasTraceback ? 0.45 : 0;
+    z += hasCodeFence ? 0.25 : 0;
+    z += multiFileCount >= 5 ? 0.45 : multiFileCount >= 2 ? 0.15 : 0;
+    z += signals.consecutiveToolFailures * 0.85;
+    z += signals.maxRepeatedSameFileEdits >= 2 ? 0.65 : 0;
+    z += signals.stagnantTurns >= 3 ? 0.55 : 0;
     // Implementation phase after clean initial edit can safely lean slightly cheaper if no failures
     if (signals.editedThisTurn && signals.consecutiveToolFailures === 0 && !signals.failingTestAfterCheapEdit) {
       z -= 0.45;
@@ -53,15 +56,15 @@ export class RulesDecisionEngine implements DecisionEngine {
     let recommendedTier: Tier;
     let rationale: string;
 
-    if (pComplex >= 0.88 && (signals.consecutiveToolFailures >= 2 || signals.stagnantTurns >= 3)) {
+    if (pComplex >= 0.90 && signals.consecutiveToolFailures >= 2) {
       recommendedTier = "heavy";
-      rationale = `High complexity score (${pComplex.toFixed(2)}) with persistent failure/stagnation signals -> recommend heavy escalation.`;
-    } else if (pComplex >= 0.52) {
+      rationale = `High complexity score (${pComplex.toFixed(2)}) with persistent tool failures -> recommend heavy escalation.`;
+    } else if (pComplex >= 0.65) {
       recommendedTier = "strong";
-      rationale = `Complexity score ${pComplex.toFixed(2)} >= 0.52 (complexTerms=${complexMatches}, files=${multiFileCount}, traceback=${hasTraceback}) -> recommend strong.`;
+      rationale = `Complexity score ${pComplex.toFixed(2)} >= 0.65 (complexTerms=${complexMatches}, files=${multiFileCount}, traceback=${hasTraceback}) -> recommend strong.`;
     } else {
       recommendedTier = "cheap";
-      rationale = `Complexity score ${pComplex.toFixed(2)} < 0.52 (simpleTerms=${simpleMatches}, promptTok=${promptTokensEst}, failures=${signals.consecutiveToolFailures}) -> recommend cheap.`;
+      rationale = `Complexity score ${pComplex.toFixed(2)} < 0.65 (simpleTerms=${simpleMatches}, promptTok=${promptTokensEst}, failures=${signals.consecutiveToolFailures}) -> recommend cheap.`;
     }
 
     return {

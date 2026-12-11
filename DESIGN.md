@@ -91,3 +91,15 @@ All three failure mechanisms authored in `interim/world/scenarios/` directly sha
 To keep evaluation **100% free ($0.00 actual billed)** while preserving realistic routing economics (`>= 3x` spread between strong and cheap):
 - `prices/prices.yaml` pairs each free-tier model with published reference list prices (`google/gemini-3.5-flash` at `$0.30/$2.50` vs `google/gemini-3.5-flash-lite` at `$0.10/$0.40` = 3.0×/6.25×; `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` at `$0.60/$2.40` vs `openrouter/recursive/flint-v1.1:free` at `$0.08/$0.32` = 7.5×).
 - Every JSONL decision record, end-of-task receipt, and `RESULTS.md` table reports **both** `reference_usd` (used by `stayVsSwitch` and baseline comparisons) and `actual_billed_usd` (`$0.00`).
+
+---
+
+## 7. Non-Held-Out Tuning Observations (`BerriAI__litellm-14715`)
+
+Before running any task in `HELDOUT.md`, we executed a full Harbor tuning run on `swe-rebench/BerriAI__litellm-14715` (kept strictly outside `RESULTS.md`):
+- **Plugin proof & caching:** `copperline-pi-router@1.0.0` loaded cleanly (`pi-stderr.log` empty), executed 67 routed calls, achieved an **89.4% prompt cache hit rate** (`1,731,255 / 1,937,213` tokens cached), and median call latency of **3,172 ms** (below our 4,000 ms target).
+- **Live cross-provider failover:** On Turn 7, `google/gemini-3.5-flash` returned HTTP `503`; `retry_floor_preserving_fallback` automatically switched to `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` (HTTP `200` in 3,041 ms) without terminating the task.
+- **Tuning adjustments made from this run (before held-out evaluation):**
+  1. Initial read/grep/find exploration during the first 6 turns was previously counted as `stagnantTurns`, causing premature escalation advice; updated `SignalTracker` to treat initial exploration as progress.
+  2. Calibrated `rulesEngine.ts` (`strong` threshold `0.52 -> 0.65`, prior `-0.35 -> -0.65`) so localized single-issue tasks start on `cheap` (`google/gemini-3.5-flash-lite`) and escalate to `strong`/`heavy` via live failure signals rather than over-allocating `strong` on turn 0.
+

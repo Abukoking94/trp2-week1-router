@@ -163,6 +163,9 @@ export class SignalTracker {
         this.editedOnCheapSinceLastTestPass = false;
         this.editsPerFile.clear();
         this.lastTurnHadProgress = true;
+      } else if (["read", "grep", "find", "ls"].includes(toolName) && this.turnIndex < 6) {
+        // Productive initial repo exploration is progress, not stagnation (learned from tuning run)
+        this.lastTurnHadProgress = true;
       }
     }
 
