@@ -24,7 +24,6 @@ from pathlib import Path
 from typing import Any
 
 from harbor.agents.installed.base import BaseInstalledAgent
-from harbor.agents.installed.utils import nvm_node_install_snippet
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
@@ -33,6 +32,14 @@ PI_VERSION = "1.8.0"
 PI_PACKAGE = "@earendil-works/pi-coding-agent"
 REMOTE_ROUTER_DIR = "/opt/copperline-router"
 REMOTE_PI_AGENT_DIR = "/opt/copperline-router/pi-agent"
+NVM_NODE_SNIPPET = (
+    'export NVM_DIR="$HOME/.nvm"; '
+    'if [ ! -s "$NVM_DIR/nvm.sh" ]; then '
+    "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash; "
+    "fi; "
+    '. "$NVM_DIR/nvm.sh"; '
+    "nvm install 22 && nvm use 22"
+)
 
 
 class CopperlinePiAgent(BaseInstalledAgent):
@@ -78,7 +85,7 @@ class CopperlinePiAgent(BaseInstalledAgent):
             environment,
             command=(
                 "set -euo pipefail; "
-                f"{nvm_node_install_snippet()} && "
+                f"{NVM_NODE_SNIPPET} && "
                 f"npm install -g --ignore-scripts {PI_PACKAGE}@{PI_VERSION} && "
                 "pi --version"
             ),
