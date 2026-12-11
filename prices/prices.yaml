@@ -1,0 +1,98 @@
+# Copperline Model Pool & Reference Price Table
+# All four models run on $0.00 free tiers (Google AI Studio free tier + OpenRouter :free).
+# Because the free tiers bill $0.00, we pair each model with published reference list prices
+# (USD per 1M tokens) so pre-switch cache-aware math (stayVsSwitch), cost ceilings, and
+# Pinned-A savings estimates operate realistically. Actual billed cost is tracked separately
+# via actual_billed_multiplier (0.0 on free tier).
+#
+# Price spread check (brief requirement: >= 3x between most expensive and cheapest):
+#   - Strong (google/gemini-3.5-flash) vs Cheap (google/gemini-3.5-flash-lite): 3.0x input, 6.25x output
+#   - Heavy  (openrouter/nvidia/nemotron-3-ultra-550b-a55b:free) vs Cheap (openrouter/recursive/flint-v1.1:free): 7.5x input, 7.5x output
+#
+# Updated: 2026-12-11 (live-verified against Gemini API and OpenRouter API)
+
+schema_version: 1
+currency: USD
+unit: per_1m_tokens
+free_tier_mode: true
+
+models:
+  google/gemini-3.5-flash:
+    provider: google
+    id: gemini-3.5-flash
+    tier: strong
+    role: pinned_A_and_default_strong
+    free_tier: true
+    actual_billed_multiplier: 0.0
+    context_window: 1048576
+    max_tokens: 65536
+    # Reference published Flash-class pricing (USD per 1M tokens)
+    input: 0.30
+    cache_read: 0.075       # 75% discount on Gemini implicit prompt cache hit
+    cache_write: 0.30       # Gemini implicit caching has 1.0x write price (no surcharge)
+    output: 2.50
+    cache_ttl_min: 5.0      # Conservative implicit cache TTL in minutes
+    min_cache_tokens: 1024
+    effort_breaks_cache: true  # Gemini thinking budget/level is part of cached prefix
+    supports_thinking: true
+    notes: "Live-verified 2026-12-11 (1900ms, returns thoughtsTokenCount, native implicit caching)."
+
+  openrouter/nvidia/nemotron-3-ultra-550b-a55b:free:
+    provider: openrouter
+    id: nvidia/nemotron-3-ultra-550b-a55b:free
+    tier: heavy
+    role: cross_provider_escalation_and_strong_fallback
+    free_tier: true
+    actual_billed_multiplier: 0.0
+    context_window: 1048576
+    max_tokens: 32768
+    # Reference published 550B frontier MoE pricing (USD per 1M tokens)
+    input: 0.60
+    cache_read: 0.15
+    cache_write: 0.60
+    output: 2.40
+    cache_ttl_min: 5.0
+    min_cache_tokens: 1024
+    effort_breaks_cache: true
+    supports_thinking: true
+    notes: "Live-verified 2026-12-11 (2270ms, tools=true, 1M ctx, cost=0, prompt_tokens_details.cached_tokens=0 on free upstream)."
+
+  google/gemini-3.5-flash-lite:
+    provider: google
+    id: gemini-3.5-flash-lite
+    tier: cheap
+    role: pinned_B_and_primary_economy
+    free_tier: true
+    actual_billed_multiplier: 0.0
+    context_window: 1048576
+    max_tokens: 65536
+    # Reference published Flash-Lite pricing (USD per 1M tokens)
+    input: 0.10
+    cache_read: 0.025       # 75% discount on implicit cache hit
+    cache_write: 0.10
+    output: 0.40
+    cache_ttl_min: 5.0
+    min_cache_tokens: 1024
+    effort_breaks_cache: true
+    supports_thinking: false
+    notes: "Live-verified 2026-12-11 (1390ms). Occasional burst 503 observed -> retry/fallback handled."
+
+  openrouter/recursive/flint-v1.1:free:
+    provider: openrouter
+    id: recursive/flint-v1.1:free
+    tier: cheap
+    role: cross_provider_economy_and_subtask_worker
+    free_tier: true
+    actual_billed_multiplier: 0.0
+    context_window: 262144
+    max_tokens: 32768
+    # Reference published economy coder pricing (USD per 1M tokens)
+    input: 0.08
+    cache_read: 0.02
+    cache_write: 0.08
+    output: 0.32
+    cache_ttl_min: 5.0
+    min_cache_tokens: 1024
+    effort_breaks_cache: true
+    supports_thinking: true
+    notes: "Live-verified 2026-12-09 & 2026-12-11 (2303ms, tools=true, 262k ctx, cost=0, reasoning_tokens in completion_tokens_details)."

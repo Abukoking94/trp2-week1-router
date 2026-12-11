@@ -1,15 +1,47 @@
 # TRP2 Week 1: Copperline Pi Model Router (`week1-router`)
 
-Model routing plugin for the Pi coding agent (`@earendil-works/pi-coding-agent@1.8.0`) built for Copperline's agent platform, evaluated via Harbor on SWE-rebench.
+Cache-aware, policy-governed model-routing plugin for the Pi coding agent (`@earendil-works/pi-coding-agent@1.8.0`), built for Copperline's agent platform and evaluated through Harbor on SWE-rebench using 100% free-tier APIs (Google Gemini Free Tier + OpenRouter `:free`).
 
-## Week 1 Interim Submission (`interim/` + `PREDICTIONS.md`)
+## Repository Layout
 
-- `PREDICTIONS.md` — Calibrated failure probabilities (0–1) committed prior to Wednesday 20:00 UTC for Saturday Brier-score verification against `FAILURES.md`.
-- `interim/world/world.yaml` — Copperline Agent Platform Sim Hours world v2 (`software/copperline-router`, 8 components, domain `software`).
-- `interim/world/scenarios/` — Three admitted routing-failure scenarios, each with public (`scenario.yaml`), sealed (`sealed.yaml`), and grading (`rubric.yaml`) halves:
-  1. `policy-floor-silent-downgrade` (plugin policy-key mismatch silently routing protected paths below tier 3)
-  2. `provider-usage-schema-drift` (provider API v2 usage-field rename causing phantom 0% cache hit & budget alert)
-  3. `gateway-dropped-model-routes` (gateway config push dropping 3 model routes and returning HTTP 404 on routed switches)
-- `interim/ADMISSION.md` — Sim Hours Admission verdicts, report IDs, and pass dates for all three scenarios (`v1.1.0`).
-- `interim/SOURCES.md` — All world and scenario mechanisms cited to primary documentation, our `@earendil-works/pi-coding-agent@1.8.0` source audit, and our 9 December 2026 live API observations (`interim/observations/live_run_2026-12-09.json`).
-- `interim/PLAYS.md` — Author/oracle plays vs. live baseline LLM agent plays (`recursive/flint-v1.1:free` via OpenRouter, transcripts in `interim/observations/baseline_plays_2026-12-09.json`).
+| Path | Description |
+| :--- | :--- |
+| [`DESIGN.md`](DESIGN.md) | Full architecture, Pi 1.8.0 `setModel()` vs `registerVirtualModel()` timing findings, cache-aware math, and interim safeguards |
+| [`POLICY.md`](POLICY.md) / [`policy/policy.yaml`](policy/policy.yaml) | Human-readable and machine-enforced (fail-closed) Copperline routing policy |
+| [`prices/prices.yaml`](prices/prices.yaml) | 2-provider model pool (Google Gemini + OpenRouter `:free`) with reference list pricing (≥ 3× spread) and `$0.00` free-tier billing flag |
+| [`models/models.json`](models/models.json) | Pi 1.8.0 provider/model catalog configuration (`$GEMINI_API_KEY` + `$OPENROUTER_API_KEY`) |
+| [`plugin/`](plugin/) | TypeScript Pi 1.8.0 extension (`copperline/auto` virtual model, `delegate_subtask` Level 2 tool, `rules` + `classifier` swappable engines, `/route` + kill switch, JSONL trace logger + replay) |
+| [`eval/`](eval/) | Custom Harbor agent (`eval/copperline_pi_agent.py`), Codespaces runner (`eval/run_heldout.sh`), price tests (`eval/tests/test_prices.py`), and programmatic results aggregator (`eval/checks/aggregate_results.py`) |
+| [`HELDOUT.md`](HELDOUT.md) | Shared 5 SWE-rebench held-out tasks (committed unchanged) |
+| [`PREDICTIONS.md`](PREDICTIONS.md) | Calibrated failure probabilities committed before Wednesday 20:00 UTC (**unmodified**; scored on Saturday against `FAILURES.md`) |
+| [`interim/`](interim/) | Wednesday Week 1 Interim Sim Hours world v2, 3 admitted scenarios, admission verdicts, sources, plays, and live API observations |
+
+## Local Verification (Unit Tests & Platform Checks)
+
+```bash
+# 1. Python price & policy validation
+python eval/tests/test_prices.py
+
+# 2. TypeScript typecheck + full unit & Pi 1.8.0 setModel timing suite
+cd plugin
+npm ci
+npm run typecheck
+npm test
+```
+
+## Running Harbor Evaluations (Free GitHub Codespaces)
+
+1. Open this repository in **GitHub Codespaces** (`.devcontainer/devcontainer.json` pre-installs Docker-in-Docker, Python 3.12, Node 22, Harbor, and plugin dependencies).
+2. Export your free provider API keys in the Codespaces terminal:
+   ```bash
+   export GEMINI_API_KEY="your-gemini-key"
+   export OPENROUTER_API_KEY="your-openrouter-key"
+   ```
+3. Run the oracle sanity check, then Configs `A`, `B`, and `Best` on the 5 `HELDOUT.md` tasks:
+   ```bash
+   bash eval/run_heldout.sh oracle
+   bash eval/run_heldout.sh A
+   bash eval/run_heldout.sh B
+   bash eval/run_heldout.sh Best
+   python3 eval/checks/aggregate_results.py --runs-dir runs/heldout
+   ```

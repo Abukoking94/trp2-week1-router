@@ -1,0 +1,118 @@
+# Copperline Engineering — Model Routing Policy (Machine-Readable)
+# Human-readable counterpart: POLICY.md
+#
+# CRITICAL INVARIANTS (fail-closed):
+# 1. Decision engines emit ADVICE only. This policy enforces hard floors, ceilings, and switch gates.
+# 2. Task text / user prompt wording can NEVER push a call below a protected path floor.
+# 3. Missing, malformed, or unknown keys fail CLOSED at startup (never silently downgrade to cheap).
+
+schema_version: 1
+policy_id: copperline-routing-policy-v1
+owner: copperline-platform-eng
+fail_closed: true
+
+# Ordered tier hierarchy (lowest -> highest capability)
+tier_order:
+  - cheap
+  - strong
+  - heavy
+
+# Allowed models mapped to policy tiers. Every key must exist in prices/prices.yaml.
+allowed_models:
+  - google/gemini-3.5-flash
+  - openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+  - google/gemini-3.5-flash-lite
+  - openrouter/recursive/flint-v1.1:free
+
+tier_defaults:
+  cheap: google/gemini-3.5-flash-lite
+  strong: google/gemini-3.5-flash
+  heavy: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+
+# Cross-provider fallback order per tier (never falls down a tier on provider 404/429/503)
+tier_fallbacks:
+  cheap:
+    - google/gemini-3.5-flash-lite
+    - openrouter/recursive/flint-v1.1:free
+  strong:
+    - google/gemini-3.5-flash
+    - openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+  heavy:
+    - openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+    - google/gemini-3.5-flash
+
+# Baseline model used to compute the "estimated Pinned-A cost" on end-of-task receipts
+pinned_a_baseline: google/gemini-3.5-flash
+subtask_default_model: openrouter/recursive/flint-v1.1:free
+compaction_summary_model: google/gemini-3.5-flash-lite
+
+budgets:
+  # Per-task reference-USD ceiling (using prices/prices.yaml list rates; actual free-tier cash is $0)
+  per_task_reference_usd_ceiling: 0.75
+  # Per-call p50 latency target in milliseconds
+  target_p50_latency_ms: 4000
+  # Maximum model switches allowed per task to prevent thrashing
+  max_switches_per_task: 4
+
+# Protected repository paths: any read/edit/write/mention touching these paths enforces min_tier.
+# Regression guard for Interim Scenario 1 (policy-floor-silent-downgrade).
+protected_paths:
+  - pattern: "payments/**"
+    min_tier: strong
+    reason: "PCI-scoped payment processing logic requires strong-tier verification."
+  - pattern: "auth/**"
+    min_tier: strong
+    reason: "Authentication and session security paths cannot run on economy tier."
+  - pattern: "ledger/**"
+    min_tier: strong
+    reason: "Double-entry ledger invariants require strong-tier reasoning."
+  - pattern: "crypto/**"
+    min_tier: strong
+    reason: "Cryptographic primitives and signing code require strong tier."
+  - pattern: "migrations/**"
+    min_tier: strong
+    reason: "Database schema migrations risk irreversible production data loss."
+
+# Cache-aware switching rules
+switching:
+  # Minimum expected savings ratio on the NEXT turn (and amortized horizon) before switching DOWN
+  min_downswitch_savings_ratio: 0.15
+  # Number of expected remaining turns over which a switch's cache-miss penalty is amortized
+  amortization_turns: 3
+  # Never switch down mid-turn (during tool continuations) when cache is warm
+  block_downswitch_on_warm_continuation: true
+  # Treat provider thinking-block loss as an extra cost penalty when switching off a reasoning model
+  thinking_drop_penalty_tokens: 2000
+  # Always allow switching UP immediately when live failure signals fire, regardless of cache warmth
+  allow_step_up_on_warm_cache: true
+
+# Live session signals that force a STEP-UP (checked on every route decision)
+step_up_rules:
+  # Step up from cheap -> strong (or strong -> heavy) after N consecutive failing bash/test commands
+  consecutive_tool_failures_threshold: 2
+  # Step up if the agent edits the same file >= N times without passing tests
+  repeated_same_file_edits_threshold: 3
+  # Step up if N consecutive turns make no edit or test progress
+  stagnant_turns_threshold: 3
+  # Step up immediately if a test suite failure persists after a cheap-tier patch
+  failing_test_after_cheap_edit: true
+
+# Explicit STEP-DOWN rules (only permitted when cache is cold or freshly compacted)
+step_down_rules:
+  enabled: true
+  # Only step down when cache is cold (post-compaction, idle > TTL, or fresh sub-task)
+  require_cold_cache: true
+  # Require at least N clean passing tool/test turns after a step-up before stepping back down
+  clean_turns_before_step_down: 2
+  # Never step down if any protected path is active in the session
+  respect_protected_paths: true
+
+# Level 2 Sub-task routing policy
+subtask_routing:
+  enabled: true
+  # Maximum spec + file snippet tokens passed into a fresh sub-task context
+  max_spec_tokens: 4000
+  # Sub-tasks touching protected paths automatically inherit the path's min_tier
+  enforce_path_floors: true
+  # Maximum turns a single cheap sub-task worker may take
+  max_subtask_turns: 6

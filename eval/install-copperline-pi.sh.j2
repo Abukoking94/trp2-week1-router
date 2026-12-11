@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Install Node.js 22 (if not already present in the task container)
+if ! command -v node >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq
+    apt-get install -y -qq curl ca-certificates gnupg
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+    apt-get install -y -qq nodejs
+  fi
+fi
+
+# Install pinned @earendil-works/pi-coding-agent@1.8.0 globally inside the container
+npm install -g --no-audit --no-fund @earendil-works/pi-coding-agent@1.8.0
+pi --version

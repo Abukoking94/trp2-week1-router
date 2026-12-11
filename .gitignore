@@ -7,4 +7,8 @@ __pycache__/
 *.zip
 swan_oauth.py
 swan_client.py
+node_modules/
+.pi/
+*.log
+
 
