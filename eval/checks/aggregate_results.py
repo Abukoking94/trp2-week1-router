@@ -121,6 +121,18 @@ def _cost_breakdown_for_trial(cfg: str, trial_dir: Path) -> dict[str, Any]:
         uncached_usd = (u_in / 1e6) * p["input"]
         output_usd = (out / 1e6) * p["output"]
         billed_usd = 0.0
+        # Derive per-turn latency from consecutive assistant timestamps in pi-events.jsonl for baselines A and B
+        # (Pi stamps assistant.timestamp at message_start, so consecutive assistant deltas measure turn latency)
+        ev_rows = _read_jsonl(trial_dir / "pi-events.jsonl")
+        last_asst_ts: int | None = None
+        for ev in ev_rows:
+            if ev.get("type") == "message_end":
+                m = ev.get("message") or {}
+                ts = m.get("timestamp")
+                if m.get("role") == "assistant" and isinstance(ts, (int, float)):
+                    if last_asst_ts is not None and ts > last_asst_ts:
+                        latencies.append(float(ts - last_asst_ts))
+                    last_asst_ts = int(ts)
 
     # Wall clock from Harbor result.json timestamps if present
     wall_sec = 0.0

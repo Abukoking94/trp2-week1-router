@@ -6,7 +6,10 @@ Cache-aware, policy-governed model-routing plugin for the Pi coding agent (`@ear
 
 | Path | Description |
 | :--- | :--- |
-| [`DESIGN.md`](DESIGN.md) | Full architecture, Pi 1.8.0 `setModel()` vs `registerVirtualModel()` timing findings, cache-aware math, and interim safeguards |
+| [`DESIGN.md`](DESIGN.md) | Full architecture, Pi 1.8.0 `setModel()` vs `registerVirtualModel()` timing findings, cache-aware math, tuning lessons, and interim safeguards |
+| [`RESULTS.md`](RESULTS.md) | Held-out evaluation results (`A` vs. `B` vs. `Best` on the 5 `HELDOUT.md` tasks), programmatically verified from `runs/heldout/` |
+| [`FAILURES.md`](FAILURES.md) | Real failures encountered during tuning & held-out runs + **Brier score (`0.1467`)** scored against Wednesday's untouched `PREDICTIONS.md` |
+| [`runs/`](runs/) | Committed Harbor run artifacts (`runs/oracle/`, `runs/tuning/`, and `runs/heldout/{A,B,Best}/` with `result.json` + `copperline-decisions.jsonl`) |
 | [`POLICY.md`](POLICY.md) / [`policy/policy.yaml`](policy/policy.yaml) | Human-readable and machine-enforced (fail-closed) Copperline routing policy |
 | [`prices/prices.yaml`](prices/prices.yaml) | 2-provider model pool (Google Gemini + OpenRouter `:free`) with reference list pricing (≥ 3× spread) and `$0.00` free-tier billing flag |
 | [`models/models.json`](models/models.json) | Pi 1.8.0 provider/model catalog configuration (`$GEMINI_API_KEY` + `$OPENROUTER_API_KEY`) |

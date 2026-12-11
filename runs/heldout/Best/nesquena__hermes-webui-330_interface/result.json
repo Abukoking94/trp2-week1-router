@@ -1,0 +1,130 @@
+{
+    "schema_version": 1,
+    "id": "86cdea07-cf25-4e57-b3c4-afe8271dc69c",
+    "task_name": "swe-rebench/nesquena__hermes-webui-330_interface",
+    "trial_name": "nesquena__hermes-webui-330_inter__e4dqpYj",
+    "trial_uri": "file:///home/runner/work/trp2-week1-router/trp2-week1-router/jobs/Best_nesquena__hermes-webui-330_interface/2026-12-11__19-56-24/nesquena__hermes-webui-330_inter__e4dqpYj",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "nesquena__hermes-webui-330_interface",
+        "ref": "latest"
+    },
+    "source": null,
+    "task_checksum": "dcfc40e1088b04ac60781a040226322d983ce08a1877172c9a1f602b512998c5",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/nesquena__hermes-webui-330_interface",
+            "ref": "latest",
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "nesquena__hermes-webui-330_inter__e4dqpYj",
+        "trials_dir": "jobs/Best_nesquena__hermes-webui-330_interface/2026-12-11__19-56-24",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "eval.copperline_pi_agent:CopperlinePiAgent",
+            "import_path": null,
+            "model_name": null,
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "mode": "routed",
+                "engine": "rules"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "2f92a763-34ac-4a50-9166-990013c39dfe",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "copperline-pi",
+        "version": "1.8.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": 104355,
+        "n_cache_tokens": 64533,
+        "n_output_tokens": 438,
+        "cost_usd": 0.005771,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-11T19:56:27.108694Z",
+    "finished_at": "2026-12-11T19:58:18.691190Z",
+    "environment_setup": {
+        "started_at": "2026-12-11T19:56:27.202222Z",
+        "finished_at": "2026-12-11T19:57:06.915763Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-11T19:57:06.915824Z",
+        "finished_at": "2026-12-11T19:57:31.976965Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-11T19:57:31.977086Z",
+        "finished_at": "2026-12-11T19:58:03.054083Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-11T19:58:03.296803Z",
+        "finished_at": "2026-12-11T19:58:04.900141Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}
