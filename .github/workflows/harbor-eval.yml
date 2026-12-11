@@ -16,7 +16,7 @@ on:
           - heldout_Best
           - heldout_single
       task_name:
-        description: "Optional single task name (for oracle, tuning, or heldout_single)"
+        description: "Single task name (without swe-rebench/ prefix) for oracle, tuning, or heldout_single"
         required: false
         default: "nesquena__hermes-webui-330_interface"
         type: string
@@ -51,21 +51,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Harbor and inspect CLI/Pi adapter
+      - name: Install Harbor
         run: |
           pip install --no-cache-dir harbor pyyaml
           harbor --version || true
-          harbor run --help
-          python3 -c "import inspect; from harbor.agents.installed.base import BaseInstalledAgent; print('BaseInstalledAgent:', inspect.signature(BaseInstalledAgent.__init__))" || true
-          python3 -c "import harbor.agents.installed as pkg, pkgutil; print([m.name for m in pkgutil.iter_modules(pkg.__path__)])" || true
-          python3 -c "import inspect, harbor.agents.installed.pi as pi_mod; print(inspect.getsource(pi_mod))" || true
       - name: Run Harbor Oracle check
         run: |
           TASK="${{ inputs.task_name }}"
-          echo "Running oracle on ${TASK}"
+          echo "Running oracle on swe-rebench/${TASK}"
           harbor run \
-            --dataset swe-rebench-leaderboard \
-            --task-name "${TASK}" \
+            --task "swe-rebench/${TASK}" \
             --agent oracle \
             --jobs-dir "jobs/oracle_${TASK}"
           mkdir -p "artifact_out/oracle/${TASK}"
@@ -97,8 +92,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Harbor
-        run: |
-          pip install --no-cache-dir harbor pyyaml
+        run: pip install --no-cache-dir harbor pyyaml
       - name: Run Copperline Pi plugin on non-held-out tuning task
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -106,17 +100,16 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           TASK="${{ inputs.task_name }}"
-          # Safety check: refuse if task is in HELDOUT.md!
           if grep -q "${TASK}" HELDOUT.md; then
             echo "ERROR: ${TASK} is in HELDOUT.md! Pick a non-held-out task for tuning."
             exit 1
           fi
           harbor run \
-            --dataset swe-rebench-leaderboard \
-            --task-name "${TASK}" \
-            --agent-import-path "eval.copperline_pi_agent:CopperlinePiAgent" \
-            --agent-kwarg "mode=routed" \
-            --agent-kwarg "engine=${{ inputs.engine }}" \
+            --task "swe-rebench/${TASK}" \
+            --agent "eval.copperline_pi_agent:CopperlinePiAgent" \
+            --ak "mode=routed" \
+            --ak "engine=${{ inputs.engine }}" \
+            --skip-credential-checks \
             --jobs-dir "jobs/tuning_${TASK}" || true
           mkdir -p "artifact_out/tuning/${TASK}"
           TRIAL_DIR=$(find "jobs/tuning_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
@@ -129,8 +122,8 @@ jobs:
             cp -f "${TRIAL_DIR}/agent/pi-stderr.log" "artifact_out/tuning/${TASK}/pi-stderr.log" || true
             echo "=== result.json ==="
             cat "${TRIAL_DIR}/result.json" || true
-            echo "=== copperline-decisions.jsonl (head) ==="
-            head -n 10 "${TRIAL_DIR}/agent/copperline-decisions.jsonl" || true
+            echo "=== copperline-decisions.jsonl ==="
+            head -n 20 "${TRIAL_DIR}/agent/copperline-decisions.jsonl" || true
             echo "=== pi-stderr.log ==="
             tail -n 40 "${TRIAL_DIR}/agent/pi-stderr.log" || true
           fi
@@ -181,13 +174,13 @@ jobs:
             AGENT_MODE="pinned_B"
           fi
           TASK="${{ matrix.task }}"
-          echo "Running Config=${CFG} (mode=${AGENT_MODE}, engine=${{ inputs.engine }}) on ${TASK}"
+          echo "Running Config=${CFG} (mode=${AGENT_MODE}, engine=${{ inputs.engine }}) on swe-rebench/${TASK}"
           harbor run \
-            --dataset swe-rebench-leaderboard \
-            --task-name "${TASK}" \
-            --agent-import-path "eval.copperline_pi_agent:CopperlinePiAgent" \
-            --agent-kwarg "mode=${AGENT_MODE}" \
-            --agent-kwarg "engine=${{ inputs.engine }}" \
+            --task "swe-rebench/${TASK}" \
+            --agent "eval.copperline_pi_agent:CopperlinePiAgent" \
+            --ak "mode=${AGENT_MODE}" \
+            --ak "engine=${{ inputs.engine }}" \
+            --skip-credential-checks \
             --jobs-dir "jobs/${CFG}_${TASK}" || true
           mkdir -p "artifact_out/heldout/${CFG}/${TASK}"
           TRIAL_DIR=$(find "jobs/${CFG}_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
@@ -233,11 +226,11 @@ jobs:
           if [ "${CFG}" = "B" ]; then AGENT_MODE="pinned_B"; fi
           TASK="${{ inputs.task_name }}"
           harbor run \
-            --dataset swe-rebench-leaderboard \
-            --task-name "${TASK}" \
-            --agent-import-path "eval.copperline_pi_agent:CopperlinePiAgent" \
-            --agent-kwarg "mode=${AGENT_MODE}" \
-            --agent-kwarg "engine=${{ inputs.engine }}" \
+            --task "swe-rebench/${TASK}" \
+            --agent "eval.copperline_pi_agent:CopperlinePiAgent" \
+            --ak "mode=${AGENT_MODE}" \
+            --ak "engine=${{ inputs.engine }}" \
+            --skip-credential-checks \
             --jobs-dir "jobs/${CFG}_${TASK}" || true
           mkdir -p "artifact_out/heldout/${CFG}/${TASK}"
           TRIAL_DIR=$(find "jobs/${CFG}_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)

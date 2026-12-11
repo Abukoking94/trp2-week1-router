@@ -2,25 +2,11 @@
 set -euo pipefail
 
 # Copperline Week 1 Held-Out Evaluation Runner (for GitHub Codespaces / Docker)
-# Runs Harbor on the 5 shared HELDOUT.md tasks for:
-#   - Config A:    Pinned Strong (google/gemini-3.5-flash)
-#   - Config B:    Pinned Cheap  (google/gemini-3.5-flash-lite)
-#   - Config Best: Pi 1.8.0 + Copperline Router (copperline/auto)
-#
-# Prerequisites:
-#   export GEMINI_API_KEY="..."
-#   export OPENROUTER_API_KEY="..."
-#
 # Usage:
-#   bash eval/run_heldout.sh oracle   # Sanity check (must score 1.0 on 1 task)
-#   bash eval/run_heldout.sh A        # Run Config A on all 5 held-out tasks
-#   bash eval/run_heldout.sh B        # Run Config B on all 5 held-out tasks
-#   bash eval/run_heldout.sh Best     # Run Config Best (routed) on all 5 held-out tasks
-#   bash eval/run_heldout.sh all      # Run oracle -> A -> B -> Best
+#   bash eval/run_heldout.sh oracle | A | B | Best | all
 
 MODE="${1:-oracle}"
 ENGINE="${COPPERLINE_ENGINE:-rules}"
-DATASET="swe-rebench-leaderboard"
 
 TASKS=(
   "nesquena__hermes-webui-330_interface"
@@ -39,10 +25,9 @@ fi
 
 run_oracle() {
   local task="${TASKS[0]}"
-  echo "=== [Oracle Check] Running oracle on ${task} ==="
+  echo "=== [Oracle Check] Running oracle on swe-rebench/${task} ==="
   harbor run \
-    --dataset "${DATASET}" \
-    --task-name "${task}" \
+    --task "swe-rebench/${task}" \
     --agent oracle \
     --jobs-dir "jobs/oracle_${task}"
   docker image prune -af >/dev/null 2>&1 || true
@@ -52,17 +37,16 @@ run_config() {
   local cfg="$1"
   local agent_mode="$2"
   for task in "${TASKS[@]}"; do
-    echo "=== [Config ${cfg}] Task: ${task} (mode=${agent_mode}, engine=${ENGINE}) ==="
+    echo "=== [Config ${cfg}] Task: swe-rebench/${task} (mode=${agent_mode}, engine=${ENGINE}) ==="
     local job_dir="jobs/${cfg}_${task}"
     harbor run \
-      --dataset "${DATASET}" \
-      --task-name "${task}" \
-      --agent-import-path "eval.copperline_pi_agent:CopperlinePiAgent" \
-      --agent-kwarg "mode=${agent_mode}" \
-      --agent-kwarg "engine=${ENGINE}" \
+      --task "swe-rebench/${task}" \
+      --agent "eval.copperline_pi_agent:CopperlinePiAgent" \
+      --ak "mode=${agent_mode}" \
+      --ak "engine=${ENGINE}" \
+      --skip-credential-checks \
       --jobs-dir "${job_dir}" || true
 
-    # Copy compact verifiable artifacts into runs/heldout/<cfg>/<task>/ for git commit
     local out_dir="runs/heldout/${cfg}/${task}"
     mkdir -p "${out_dir}"
     local trial_dir
@@ -76,7 +60,6 @@ run_config() {
       cp -f "${trial_dir}/agent/pi-stderr.log" "${out_dir}/pi-stderr.log" 2>/dev/null || true
     fi
 
-    # Free Docker disk space between SWE-rebench task images
     docker container prune -f >/dev/null 2>&1 || true
     docker image prune -af >/dev/null 2>&1 || true
   done
