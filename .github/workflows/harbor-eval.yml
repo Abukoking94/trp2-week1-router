@@ -1,0 +1,257 @@
+name: Harbor SWE-rebench Evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode: oracle | tuning | heldout_A | heldout_B | heldout_Best | heldout_single"
+        required: true
+        default: "oracle"
+        type: choice
+        options:
+          - oracle
+          - tuning
+          - heldout_A
+          - heldout_B
+          - heldout_Best
+          - heldout_single
+      task_name:
+        description: "Optional single task name (for oracle, tuning, or heldout_single)"
+        required: false
+        default: "nesquena__hermes-webui-330_interface"
+        type: string
+      single_config:
+        description: "Config when mode=heldout_single (A | B | Best)"
+        required: false
+        default: "Best"
+        type: string
+      engine:
+        description: "Copperline decision engine (rules | classifier)"
+        required: false
+        default: "rules"
+        type: choice
+        options:
+          - rules
+          - classifier
+
+permissions:
+  contents: read
+
+jobs:
+  oracle:
+    if: ${{ inputs.mode == 'oracle' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space for SWE-rebench Docker images
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Harbor and inspect CLI/Pi adapter
+        run: |
+          pip install --no-cache-dir harbor pyyaml
+          harbor --version || true
+          harbor run --help
+          python3 -c "import inspect; from harbor.agents.installed.base import BaseInstalledAgent; print('BaseInstalledAgent:', inspect.signature(BaseInstalledAgent.__init__))" || true
+          python3 -c "import harbor.agents.installed as pkg, pkgutil; print([m.name for m in pkgutil.iter_modules(pkg.__path__)])" || true
+          python3 -c "import inspect, harbor.agents.installed.pi as pi_mod; print(inspect.getsource(pi_mod))" || true
+      - name: Run Harbor Oracle check
+        run: |
+          TASK="${{ inputs.task_name }}"
+          echo "Running oracle on ${TASK}"
+          harbor run \
+            --dataset swe-rebench-leaderboard \
+            --task-name "${TASK}" \
+            --agent oracle \
+            --jobs-dir "jobs/oracle_${TASK}"
+          mkdir -p "artifact_out/oracle/${TASK}"
+          TRIAL_DIR=$(find "jobs/oracle_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          echo "TRIAL_DIR=${TRIAL_DIR}"
+          if [ -n "${TRIAL_DIR}" ]; then
+            cp -f "${TRIAL_DIR}/result.json" "artifact_out/oracle/${TASK}/result.json" || true
+            cp -f "${TRIAL_DIR}/config.json" "artifact_out/oracle/${TASK}/config.json" || true
+            cp -f "${TRIAL_DIR}/verifier/reward.txt" "artifact_out/oracle/${TASK}/reward.txt" || true
+            cat "${TRIAL_DIR}/result.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-oracle-${{ inputs.task_name }}
+          path: artifact_out/
+
+  tuning:
+    if: ${{ inputs.mode == 'tuning' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space for SWE-rebench Docker images
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Harbor
+        run: |
+          pip install --no-cache-dir harbor pyyaml
+      - name: Run Copperline Pi plugin on non-held-out tuning task
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          TASK="${{ inputs.task_name }}"
+          # Safety check: refuse if task is in HELDOUT.md!
+          if grep -q "${TASK}" HELDOUT.md; then
+            echo "ERROR: ${TASK} is in HELDOUT.md! Pick a non-held-out task for tuning."
+            exit 1
+          fi
+          harbor run \
+            --dataset swe-rebench-leaderboard \
+            --task-name "${TASK}" \
+            --agent-import-path "eval.copperline_pi_agent:CopperlinePiAgent" \
+            --agent-kwarg "mode=routed" \
+            --agent-kwarg "engine=${{ inputs.engine }}" \
+            --jobs-dir "jobs/tuning_${TASK}" || true
+          mkdir -p "artifact_out/tuning/${TASK}"
+          TRIAL_DIR=$(find "jobs/tuning_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          if [ -n "${TRIAL_DIR}" ]; then
+            cp -f "${TRIAL_DIR}/result.json" "artifact_out/tuning/${TASK}/result.json" || true
+            cp -f "${TRIAL_DIR}/config.json" "artifact_out/tuning/${TASK}/config.json" || true
+            cp -f "${TRIAL_DIR}/verifier/reward.txt" "artifact_out/tuning/${TASK}/reward.txt" || true
+            cp -f "${TRIAL_DIR}/agent/copperline-decisions.jsonl" "artifact_out/tuning/${TASK}/copperline-decisions.jsonl" || true
+            cp -f "${TRIAL_DIR}/agent/pi-events.jsonl" "artifact_out/tuning/${TASK}/pi-events.jsonl" || true
+            cp -f "${TRIAL_DIR}/agent/pi-stderr.log" "artifact_out/tuning/${TASK}/pi-stderr.log" || true
+            echo "=== result.json ==="
+            cat "${TRIAL_DIR}/result.json" || true
+            echo "=== copperline-decisions.jsonl (head) ==="
+            head -n 10 "${TRIAL_DIR}/agent/copperline-decisions.jsonl" || true
+            echo "=== pi-stderr.log ==="
+            tail -n 40 "${TRIAL_DIR}/agent/pi-stderr.log" || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-tuning-${{ inputs.task_name }}
+          path: artifact_out/
+
+  heldout_matrix:
+    if: ${{ inputs.mode == 'heldout_A' || inputs.mode == 'heldout_B' || inputs.mode == 'heldout_Best' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        task:
+          - nesquena__hermes-webui-330_interface
+          - pyinfra-dev__pyinfra-1679_interface
+          - copier-org__copier-2646
+          - olofk__fusesoc-776_interface
+          - sigma67__ytmusicapi-909_interface
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space for SWE-rebench Docker images
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Harbor
+        run: pip install --no-cache-dir harbor pyyaml
+      - name: Run Held-Out Trial
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          CFG="Best"
+          AGENT_MODE="routed"
+          if [ "${{ inputs.mode }}" = "heldout_A" ]; then
+            CFG="A"
+            AGENT_MODE="pinned_A"
+          elif [ "${{ inputs.mode }}" = "heldout_B" ]; then
+            CFG="B"
+            AGENT_MODE="pinned_B"
+          fi
+          TASK="${{ matrix.task }}"
+          echo "Running Config=${CFG} (mode=${AGENT_MODE}, engine=${{ inputs.engine }}) on ${TASK}"
+          harbor run \
+            --dataset swe-rebench-leaderboard \
+            --task-name "${TASK}" \
+            --agent-import-path "eval.copperline_pi_agent:CopperlinePiAgent" \
+            --agent-kwarg "mode=${AGENT_MODE}" \
+            --agent-kwarg "engine=${{ inputs.engine }}" \
+            --jobs-dir "jobs/${CFG}_${TASK}" || true
+          mkdir -p "artifact_out/heldout/${CFG}/${TASK}"
+          TRIAL_DIR=$(find "jobs/${CFG}_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          if [ -n "${TRIAL_DIR}" ]; then
+            cp -f "${TRIAL_DIR}/result.json" "artifact_out/heldout/${CFG}/${TASK}/result.json" || true
+            cp -f "${TRIAL_DIR}/config.json" "artifact_out/heldout/${CFG}/${TASK}/config.json" || true
+            cp -f "${TRIAL_DIR}/verifier/reward.txt" "artifact_out/heldout/${CFG}/${TASK}/reward.txt" || true
+            cp -f "${TRIAL_DIR}/agent/copperline-decisions.jsonl" "artifact_out/heldout/${CFG}/${TASK}/copperline-decisions.jsonl" || true
+            cp -f "${TRIAL_DIR}/agent/pi-events.jsonl" "artifact_out/heldout/${CFG}/${TASK}/pi-events.jsonl" || true
+            cp -f "${TRIAL_DIR}/agent/pi-stderr.log" "artifact_out/heldout/${CFG}/${TASK}/pi-stderr.log" || true
+            cat "${TRIAL_DIR}/result.json" || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-${{ inputs.mode }}-${{ matrix.task }}
+          path: artifact_out/
+
+  heldout_single:
+    if: ${{ inputs.mode == 'heldout_single' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space for SWE-rebench Docker images
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Harbor
+        run: pip install --no-cache-dir harbor pyyaml
+      - name: Run Single Held-Out Trial
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          CFG="${{ inputs.single_config }}"
+          AGENT_MODE="routed"
+          if [ "${CFG}" = "A" ]; then AGENT_MODE="pinned_A"; fi
+          if [ "${CFG}" = "B" ]; then AGENT_MODE="pinned_B"; fi
+          TASK="${{ inputs.task_name }}"
+          harbor run \
+            --dataset swe-rebench-leaderboard \
+            --task-name "${TASK}" \
+            --agent-import-path "eval.copperline_pi_agent:CopperlinePiAgent" \
+            --agent-kwarg "mode=${AGENT_MODE}" \
+            --agent-kwarg "engine=${{ inputs.engine }}" \
+            --jobs-dir "jobs/${CFG}_${TASK}" || true
+          mkdir -p "artifact_out/heldout/${CFG}/${TASK}"
+          TRIAL_DIR=$(find "jobs/${CFG}_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          if [ -n "${TRIAL_DIR}" ]; then
+            cp -f "${TRIAL_DIR}/result.json" "artifact_out/heldout/${CFG}/${TASK}/result.json" || true
+            cp -f "${TRIAL_DIR}/config.json" "artifact_out/heldout/${CFG}/${TASK}/config.json" || true
+            cp -f "${TRIAL_DIR}/verifier/reward.txt" "artifact_out/heldout/${CFG}/${TASK}/reward.txt" || true
+            cp -f "${TRIAL_DIR}/agent/copperline-decisions.jsonl" "artifact_out/heldout/${CFG}/${TASK}/copperline-decisions.jsonl" || true
+            cp -f "${TRIAL_DIR}/agent/pi-events.jsonl" "artifact_out/heldout/${CFG}/${TASK}/pi-events.jsonl" || true
+            cp -f "${TRIAL_DIR}/agent/pi-stderr.log" "artifact_out/heldout/${CFG}/${TASK}/pi-stderr.log" || true
+            cat "${TRIAL_DIR}/result.json" || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-single-${{ inputs.single_config }}-${{ inputs.task_name }}
+          path: artifact_out/
