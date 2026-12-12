@@ -1,0 +1,33 @@
+{
+  "sessionId": "pi-1797019053851-232bd5",
+  "generatedAt": "2026-12-11T19:58:03.033Z",
+  "totalCalls": 15,
+  "subtaskCalls": 0,
+  "switches": 0,
+  "compactions": 0,
+  "modelCallCounts": {
+    "google/gemini-3.5-flash-lite": 15
+  },
+  "tokens": {
+    "inputUncached": 39822,
+    "cacheRead": 64533,
+    "cacheWrite": 0,
+    "output": 438,
+    "reasoning": 0
+  },
+  "cacheHitRate": 0.6184,
+  "medianLatencyMs": 579,
+  "totalReferenceUsd": 0.005771,
+  "totalActualBilledUsd": 0,
+  "pinnedABaselineModel": "google/gemini-3.5-flash",
+  "estimatedPinnedAReferenceUsd": 0.017882,
+  "estimatedSavingsRefUsd": 0.012111,
+  "estimatedSavingsPct": 67.73,
+  "estimateDisclaimer": "ESTIMATE ONLY: Pinned-A cost is a counterfactual estimate pricing this session's observed token mix at pinned-A rates (a real pinned-A run may take different turns and cache hits). Free-tier actual billed cash is $0.00.",
+  "task_outcome": {
+    "task": "nesquena__hermes-webui-330_interface",
+    "trial_name": "nesquena__hermes-webui-330_inter__e4dqpYj",
+    "reward": 0.0,
+    "passed": false
+  }
+}

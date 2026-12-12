@@ -1,50 +1,53 @@
 # TRP2 Week 1: Copperline Pi Model Router (`week1-router`)
 
-Cache-aware, policy-governed model-routing plugin for the Pi coding agent (`@earendil-works/pi-coding-agent@1.8.0`), built for Copperline's agent platform and evaluated through pinned **`harbor==0.28.0`** (`eval/copperline_pi_agent.py:CopperlinePiAgent`) on SWE-rebench using 100% free-tier APIs (Google Gemini Free Tier + OpenRouter `:free`).
+Cache-aware, policy-governed model-routing plugin for the Pi coding agent, built for Copperline's engineering platform and evaluated through Harbor on the 5 shared held-out SWE-rebench tasks using 100% free-tier APIs (Google Gemini Free Tier + OpenRouter `:free`, `$0.00` actual cash spent).
 
-## Repository Layout
+## Pinned Platform
 
-| Path | Description |
-| :--- | :--- |
-| [`DESIGN.md`](DESIGN.md) | Full architecture, Pi 1.8.0 `setModel()` vs `registerVirtualModel()` timing findings, cache-aware math, tuning lessons, and interim safeguards |
-| [`RESULTS.md`](RESULTS.md) | Held-out evaluation results (`A` vs. `B` vs. `Best` on the 5 `HELDOUT.md` tasks), programmatically verified from `runs/heldout/` |
-| [`FAILURES.md`](FAILURES.md) | Real failures encountered during tuning & held-out runs + **Brier score (`0.1467`)** scored against Wednesday's untouched `PREDICTIONS.md` |
-| [`runs/`](runs/) | Committed Harbor run artifacts (`runs/oracle/`, `runs/tuning/`, and `runs/heldout/{A,B,Best}/` with `result.json` + `copperline-decisions.jsonl`) |
-| [`POLICY.md`](POLICY.md) / [`policy/policy.yaml`](policy/policy.yaml) | Human-readable and machine-enforced (fail-closed) Copperline routing policy |
-| [`prices/prices.yaml`](prices/prices.yaml) | 2-provider model pool (Google Gemini + OpenRouter `:free`) with reference list pricing (≥ 3× spread) and `$0.00` free-tier billing flag |
-| [`models/models.json`](models/models.json) | Pi 1.8.0 provider/model catalog configuration (`$GEMINI_API_KEY` + `$OPENROUTER_API_KEY`) |
-| [`plugin/`](plugin/) | TypeScript Pi 1.8.0 extension (`copperline/auto` virtual model, `delegate_subtask` Level 2 tool, `rules` + `classifier` swappable engines, `/route` + kill switch, JSONL trace logger + replay) |
-| [`eval/`](eval/) | Custom Harbor agent (`eval/copperline_pi_agent.py`), Codespaces runner (`eval/run_heldout.sh`), price tests (`eval/tests/test_prices.py`), and programmatic results aggregator (`eval/checks/aggregate_results.py`) |
-| [`HELDOUT.md`](HELDOUT.md) | Shared 5 SWE-rebench held-out tasks (committed unchanged) |
-| [`PREDICTIONS.md`](PREDICTIONS.md) | Calibrated failure probabilities committed before Wednesday 20:00 UTC (**unmodified**; scored on Saturday against `FAILURES.md`) |
-| [`interim/`](interim/) | Wednesday Week 1 Interim Sim Hours world v2, 3 admitted scenarios, admission verdicts, sources, plays, and live API observations |
+- **Pi version:** `@earendil-works/pi-coding-agent@1.8.0`
+- **Harbor version:** `harbor==0.28.0`
+- **Harbor agent adapter:** [`eval/copperline_pi_agent.py`](eval/copperline_pi_agent.py) (`eval.copperline_pi_agent:CopperlinePiAgent`)
 
-## Local Verification (Unit Tests & Platform Checks)
+## Quick Commands
 
+### 1. Install the plugin into pinned Pi `1.8.0` (one command)
 ```bash
-# 1. Python price & policy validation
-python eval/tests/test_prices.py
+npm install -g @earendil-works/pi-coding-agent@1.8.0 && npm --prefix plugin ci --no-audit --no-fund && mkdir -p ~/.pi/agent && cp models/models.json ~/.pi/agent/models.json
+```
+*(Run inside a container: `pi -e ./plugin/src/index.ts --model copperline/auto`.)*
 
-# 2. TypeScript typecheck + full unit & Pi 1.8.0 setModel timing suite
-cd plugin
-npm ci
-npm run typecheck
-npm test
+### 2. Run a configuration through Harbor `0.28.0` on a list of task IDs (one command)
+```bash
+# Replace `Best` with `A`, `B`, or `oracle` (reads the 5 IDs from HELDOUT.md)
+bash eval/run_heldout.sh Best
 ```
 
-## Running Harbor Evaluations (Free GitHub Codespaces)
+### 3. Reproduce all tests, traces, and `RESULTS.md` numbers locally
+```bash
+python eval/tests/test_prices.py && python eval/checks/export_traces.py && python eval/checks/aggregate_results.py --runs-dir runs/heldout && npm --prefix plugin run typecheck && npm --prefix plugin test
+```
 
-1. Open this repository in **GitHub Codespaces** (`.devcontainer/devcontainer.json` pre-installs Docker-in-Docker, Python 3.12, Node 22, Harbor, and plugin dependencies).
-2. Export your free provider API keys in the Codespaces terminal:
-   ```bash
-   export GEMINI_API_KEY="your-gemini-key"
-   export OPENROUTER_API_KEY="your-openrouter-key"
-   ```
-3. Run the oracle sanity check, then Configs `A`, `B`, and `Best` on the 5 `HELDOUT.md` tasks:
-   ```bash
-   bash eval/run_heldout.sh oracle
-   bash eval/run_heldout.sh A
-   bash eval/run_heldout.sh B
-   bash eval/run_heldout.sh Best
-   python3 eval/checks/aggregate_results.py --runs-dir runs/heldout
-   ```
+## Repository Map (All Required Deliverables)
+
+| Path | Purpose |
+| :--- | :--- |
+| [`MEMO.md`](MEMO.md) | One-page memo to Copperline's VP of Engineering (leads with recommendation, savings/costs, engineer visibility, kill switch) |
+| [`POLICY.md`](POLICY.md) / [`policy/policy.yaml`](policy/policy.yaml) | Human-readable (`v1.0.0`) and fail-closed machine-enforced Copperline routing policy |
+| [`DESIGN.md`](DESIGN.md) | Concise (≤ 2 pages) architecture: shared `DecisionEngine` interface, Level 1 & 2 context/costs, switch-cost math, compaction, and Pi `1.8.0` `setModel()` runtime proof |
+| [`HELDOUT.md`](HELDOUT.md) | Shared 5 SWE-rebench held-out task IDs (committed unchanged) |
+| [`RESULTS.md`](RESULTS.md) | Held-out evaluation table (`A`, `B`, and `Best` on the 5 `HELDOUT.md` IDs only), matching `runs/heldout/` and `traces/` row-by-row |
+| [`runs/`](runs/) | Harbor outputs (`runs/heldout/{A,B,Best}/` with `result.json`, `reward.txt`, `pi-events.jsonl`, and `receipt.json` for `Best`; plus separated `runs/oracle/`, `runs/tuning/`, and `runs/smoke/`) |
+| [`traces/`](traces/) | One deduplicated JSONL record per decision for all 5 `Best` held-out runs (engine inputs/output, policy rule, stay/switch estimates, reported usage, and `task_outcome`) |
+| [`PREDICTIONS.md`](PREDICTIONS.md) | Calibrated failure probabilities committed prior to Wednesday 20:00 UTC (**untouched**; verified in git history before held-out runs) |
+| [`FAILURES.md`](FAILURES.md) | Every failure observed across tuning and held-out runs, matched to `PREDICTIONS.md` with Brier score **`0.1467`** |
+| [`CLAIMS.md`](CLAIMS.md) | Calibrated claims table with explicit confidence levels, backing files, scope limits, and Code Confidence statement |
+| [`KNOWN_GAPS.md`](KNOWN_GAPS.md) | Complete disclosure of all 11 known evaluation, routing, context, and estimator gaps |
+| [`prices/prices.yaml`](prices/prices.yaml) / [`models/models.json`](models/models.json) | 2-provider free-tier model pool with reference list rates (≥ 3× spread), cache TTLs, and Pi catalog config |
+| [`plugin/`](plugin/) | Original TypeScript Pi `1.8.0` extension + 19/19 unit, trace-integrity, replay, and runtime `setModel()` tests |
+| [`eval/`](eval/) | Custom Harbor adapter, held-out runner, price/policy tests, trace exporter, and `RESULTS.md` aggregator |
+| [`interim/`](interim/) | Wednesday Sim Hours world v2, 3 admitted scenarios, admission verdicts, sources, and plays |
+
+## Credits & Authorship
+
+- **Reference material consulted (not forked):** We read Pi `1.8.0`'s bundled reference examples (`examples/extensions/jev-router.ts`, `examples/extensions/provider-payload.ts`, and `examples/extensions/subagent/index.ts`) and docs (`docs/virtual-models.md`, `docs/models-configuration.md`) solely to verify official Pi `1.8.0` extension hook signatures (`pi.registerVirtualModel`, `before_provider_request`, `session_compact`, `appendUsage`). No third-party router package was forked or copied.
+- **100% original code authored for this repository:** All files under `plugin/src/`, `plugin/test/`, `policy/`, `prices/`, `models/`, `eval/`, `.github/workflows/harbor-eval.yml`, and all root Markdown documents.

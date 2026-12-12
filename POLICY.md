@@ -1,9 +1,10 @@
 # Copperline Model Routing Policy (`POLICY.md`)
 
+> **Version:** `1.0.0` (`policy_id: copperline-routing-policy-v1`, `schema_version: 1`)  
 > **Owner:** Copperline Platform Engineering  
 > **Machine-readable source of truth:** [`policy/policy.yaml`](policy/policy.yaml)  
 > **Price table:** [`prices/prices.yaml`](prices/prices.yaml)  
-> **Enforcement mode:** **Fail-closed** — if the policy file is missing, malformed, or references an unknown model, the plugin refuses to downgrade and fails closed rather than falling back to an economy model.
+> **Enforcement mode:** **Fail-closed** — if the policy file is missing, malformed, contains renamed/unknown keys, or references an unknown model, the plugin throws `PolicyValidationError` at startup rather than silently falling back to an economy model.
 
 ---
 
@@ -48,22 +49,29 @@ Any task whose prompt or tool activity touches these paths enforces a **minimum 
 
 ## 4. Budgets & Targets
 
-- **Per-task reference cost ceiling:** `$0.75` (at reference list prices; `$0.00` actual cash on free tier). Reaching 100% of the reference ceiling blocks further escalation to `heavy` and logs a `budget_ceiling_warning`, while still honoring protected path floors.
-- **Latency target:** p50 ≤ `4,000 ms` per LLM call.
-- **Anti-thrashing cap:** Maximum `4` model switches per task (excluding safety retries after provider HTTP errors).
+- **Per-task reference cost ceiling:** `$0.75` (at reference list prices; `$0.00` actual cash on free tier). Reaching 100% of the reference ceiling blocks further escalation to `heavy` (`budgetCeilingHit: true`), while still honoring protected path floors.
+- **Latency target:** p50 ≤ `4,000 ms` per LLM call *(observability SLA target tracked in receipts; does not trigger mid-session rerouting by itself)*.
+- **Anti-thrashing cap:** Maximum `4` model switches per task (`stay_max_switches_cap`, excluding safety floors, live step-ups, and provider retry failovers).
+- **Direct internal requests:** Out-of-loop Pi requests (`reason === "direct"`, such as compaction summaries) route to `compaction_summary_model` (`google/gemini-3.5-flash-lite`, rule `direct_compaction_summary`).
 
 ---
 
-## 5. Cache-Aware Stay-vs-Switch Rules
+## 5. Cache-Aware Stay-vs-Switch & No-Switch Rules
 
 Before switching from the currently warm model `M_curr` to a candidate model `M_cand`, the plugin computes:
 
 1. **`stay_cost`**: If `M_curr` has a warm cache (time since last call `< ttl_min`, no compaction since last call, and prefix ≥ `min_cache_tokens`), the shared prefix is priced at `cache_read` and only the new delta tokens are priced at full `input`.
 2. **`switch_cost`**: Switching to `M_cand` loses `M_curr`'s warm prefix cache, so the **entire prefix** is re-billed at `M_cand`'s `cache_write` (or `input`) rate. If `M_curr` produced reasoning/thinking blocks that Pi drops on cross-model switch, an additional `2,000`-token re-derivation penalty is included.
-3. **Rule:**
-   - **Never switch down mid-turn** (`reason === "continuation"`) on a warm cache.
-   - **Only switch down** when `switch_cost` amortized over the next `3` turns saves at least **15%** compared to `stay_cost`, OR when the cache is already **cold** (session start, after `session_compact`, or idle `> ttl_min`).
-   - **Always permit step-up** immediately when live failure signals fire, even on a warm cache (correctness overrides cache savings).
+3. **Explicit No-Switch Rules (1-to-1 with `plugin/src/policyEngine.ts`):**
+   - `stay_same_model_keep_cache` / `stay_protected_path_floor`: Candidate matches current warm model -> stay.
+   - `stay_warm_continuation_no_failure`: Engine suggests an upgrade during a warm tool `continuation` with no live failure signals -> stay to keep cache warm.
+   - `stay_warm_continuation_blocks_downswitch`: Never switch down mid-turn (`reason === "continuation"`) when cache is warm.
+   - `stay_warm_cache_blocks_step_down`: Never step down while current model's cache is warm (`require_cold_cache: true`).
+   - `stay_insufficient_clean_turns_for_step_down`: Block step-down until ≥ `2` clean turns pass after a step-up.
+   - `stay_insufficient_amortized_savings`: Block step-down unless amortized savings over `3` turns are ≥ **15%**.
+   - `stay_avoid_lateral_cache_miss`: Never switch laterally between two models in the same tier while warm (except on `retry_floor_preserving_fallback` after a provider error).
+   - `stay_max_switches_cap`: Stop engine-only switches once `max_switches_per_task` (`4`) is reached.
+   - **Always permit step-up** (`allow_step_up_on_warm_cache: true`) immediately when live failure signals or protected-path floors fire, even on a warm cache.
 
 ---
 
@@ -71,10 +79,10 @@ Before switching from the currently warm model `M_curr` to a candidate model `M_
 
 ### Step-Up (Automatic Escalation)
 Any of the following live signals promotes `cheap → strong` (or `strong → heavy` on persistent failure):
-1. **Consecutive tool failures:** `≥ 2` consecutive bash/tool calls returning errors.
-2. **Failing test after cheap edit:** Running tests (`pytest`, `unittest`, `npm test`, etc.) fails after an edit made by a `cheap`-tier model.
+1. **Failing test after cheap edit:** Running tests (`pytest`, `unittest`, `npm test`, `vitest`, `jest`, `cargo test`, `go test`, `node --test`) fails after an edit made by a `cheap`-tier model (`failing_test_after_cheap_edit: true`).
+2. **Consecutive tool failures:** `≥ 2` consecutive bash/tool calls returning errors.
 3. **Repeated edits to the same file:** `≥ 3` edits to the same file without passing tests.
-4. **Stagnant turns:** `≥ 3` consecutive turns with no file edit or passing verification.
+4. **Stagnant turns:** `≥ 3` consecutive turns with no progress *(note: initial `read`/`grep`/`find`/`ls` exploration during turns 0–5 counts as progress, not stagnation)*.
 
 ### Step-Down (Controlled De-Escalation)
 Stepping down from `strong/heavy → cheap` is allowed **only** when ALL four conditions hold:

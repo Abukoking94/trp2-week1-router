@@ -1,0 +1,34 @@
+{
+  "sessionId": "pi-1797019518359-d305d1",
+  "generatedAt": "2026-12-11T20:09:25.397Z",
+  "totalCalls": 8,
+  "subtaskCalls": 0,
+  "switches": 1,
+  "compactions": 0,
+  "modelCallCounts": {
+    "google/gemini-3.5-flash-lite": 7,
+    "google/gemini-3.5-flash": 1
+  },
+  "tokens": {
+    "inputUncached": 55312,
+    "cacheRead": 59137,
+    "cacheWrite": 0,
+    "output": 180,
+    "reasoning": 0
+  },
+  "cacheHitRate": 0.5167,
+  "medianLatencyMs": 1306,
+  "totalReferenceUsd": 0.007081,
+  "totalActualBilledUsd": 0,
+  "pinnedABaselineModel": "google/gemini-3.5-flash",
+  "estimatedPinnedAReferenceUsd": 0.021479,
+  "estimatedSavingsRefUsd": 0.014398,
+  "estimatedSavingsPct": 67.03,
+  "estimateDisclaimer": "ESTIMATE ONLY: Pinned-A cost is a counterfactual estimate pricing this session's observed token mix at pinned-A rates (a real pinned-A run may take different turns and cache hits). Free-tier actual billed cash is $0.00.",
+  "task_outcome": {
+    "task": "sigma67__ytmusicapi-909_interface",
+    "trial_name": "sigma67__ytmusicapi-909_interfac__yn7tSVj",
+    "reward": 0.0,
+    "passed": false
+  }
+}

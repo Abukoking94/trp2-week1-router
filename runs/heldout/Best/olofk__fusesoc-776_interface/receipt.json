@@ -1,0 +1,33 @@
+{
+  "sessionId": "pi-1797019303747-c0afe1",
+  "generatedAt": "2026-12-11T20:02:27.041Z",
+  "totalCalls": 18,
+  "subtaskCalls": 0,
+  "switches": 0,
+  "compactions": 0,
+  "modelCallCounts": {
+    "google/gemini-3.5-flash-lite": 18
+  },
+  "tokens": {
+    "inputUncached": 56417,
+    "cacheRead": 129712,
+    "cacheWrite": 0,
+    "output": 476,
+    "reasoning": 0
+  },
+  "cacheHitRate": 0.6969,
+  "medianLatencyMs": 685,
+  "totalReferenceUsd": 0.009075,
+  "totalActualBilledUsd": 0,
+  "pinnedABaselineModel": "google/gemini-3.5-flash",
+  "estimatedPinnedAReferenceUsd": 0.027843,
+  "estimatedSavingsRefUsd": 0.018768,
+  "estimatedSavingsPct": 67.41,
+  "estimateDisclaimer": "ESTIMATE ONLY: Pinned-A cost is a counterfactual estimate pricing this session's observed token mix at pinned-A rates (a real pinned-A run may take different turns and cache hits). Free-tier actual billed cash is $0.00.",
+  "task_outcome": {
+    "task": "olofk__fusesoc-776_interface",
+    "trial_name": "olofk__fusesoc-776_interface__wWVUfFP",
+    "reward": 0.0,
+    "passed": false
+  }
+}

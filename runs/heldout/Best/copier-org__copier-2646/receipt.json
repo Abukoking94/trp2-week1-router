@@ -1,0 +1,33 @@
+{
+  "sessionId": "pi-1797019359199-047fb7",
+  "generatedAt": "2026-12-11T20:02:41.623Z",
+  "totalCalls": 3,
+  "subtaskCalls": 0,
+  "switches": 0,
+  "compactions": 0,
+  "modelCallCounts": {
+    "google/gemini-3.5-flash-lite": 3
+  },
+  "tokens": {
+    "inputUncached": 3644,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "output": 44,
+    "reasoning": 0
+  },
+  "cacheHitRate": 0,
+  "medianLatencyMs": 815,
+  "totalReferenceUsd": 0.000382,
+  "totalActualBilledUsd": 0,
+  "pinnedABaselineModel": "google/gemini-3.5-flash",
+  "estimatedPinnedAReferenceUsd": 0.001203,
+  "estimatedSavingsRefUsd": 0.000821,
+  "estimatedSavingsPct": 68.25,
+  "estimateDisclaimer": "ESTIMATE ONLY: Pinned-A cost is a counterfactual estimate pricing this session's observed token mix at pinned-A rates (a real pinned-A run may take different turns and cache hits). Free-tier actual billed cash is $0.00.",
+  "task_outcome": {
+    "task": "copier-org__copier-2646",
+    "trial_name": "copier-org__copier-2646__aTuaYvY",
+    "reward": 0.0,
+    "passed": false
+  }
+}
