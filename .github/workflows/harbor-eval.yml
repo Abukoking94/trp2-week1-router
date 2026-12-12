@@ -53,7 +53,7 @@ jobs:
           python-version: "3.12"
       - name: Install Harbor
         run: |
-          pip install --no-cache-dir harbor pyyaml
+          pip install --no-cache-dir harbor==0.28.0 pyyaml
           harbor --version || true
       - name: Run Harbor Oracle check
         run: |
@@ -64,7 +64,7 @@ jobs:
             --agent oracle \
             --jobs-dir "jobs/oracle_${TASK}"
           mkdir -p "artifact_out/oracle/${TASK}"
-          TRIAL_DIR=$(find "jobs/oracle_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          TRIAL_DIR=$(find "jobs/oracle_${TASK}" -mindepth 3 -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
           echo "TRIAL_DIR=${TRIAL_DIR}"
           if [ -n "${TRIAL_DIR}" ]; then
             cp -f "${TRIAL_DIR}/result.json" "artifact_out/oracle/${TASK}/result.json" || true
@@ -92,7 +92,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Harbor
-        run: pip install --no-cache-dir harbor pyyaml
+        run: pip install --no-cache-dir harbor==0.28.0 pyyaml
       - name: Run Copperline Pi plugin on non-held-out tuning task
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -131,7 +131,7 @@ jobs:
             JOB_SEARCH="jobs/tuning_${TASK}"
           fi
           mkdir -p "artifact_out/tuning"
-          TRIAL_DIR=$(find "${JOB_SEARCH}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          TRIAL_DIR=$(find "${JOB_SEARCH}" -mindepth 3 -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
           if [ -n "${TRIAL_DIR}" ]; then
             cp -f "${TRIAL_DIR}/result.json" "artifact_out/tuning/result.json" || true
             cp -f "${TRIAL_DIR}/config.json" "artifact_out/tuning/config.json" || true
@@ -176,7 +176,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Harbor
-        run: pip install --no-cache-dir harbor pyyaml
+        run: pip install --no-cache-dir harbor==0.28.0 pyyaml
       - name: Run Held-Out Trial
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -202,7 +202,7 @@ jobs:
             --skip-credential-checks \
             --jobs-dir "jobs/${CFG}_${TASK}" || true
           mkdir -p "artifact_out/heldout/${CFG}/${TASK}"
-          TRIAL_DIR=$(find "jobs/${CFG}_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          TRIAL_DIR=$(find "jobs/${CFG}_${TASK}" -mindepth 3 -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
           if [ -n "${TRIAL_DIR}" ]; then
             cp -f "${TRIAL_DIR}/result.json" "artifact_out/heldout/${CFG}/${TASK}/result.json" || true
             cp -f "${TRIAL_DIR}/config.json" "artifact_out/heldout/${CFG}/${TASK}/config.json" || true
@@ -232,7 +232,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Harbor
-        run: pip install --no-cache-dir harbor pyyaml
+        run: pip install --no-cache-dir harbor==0.28.0 pyyaml
       - name: Run Single Held-Out Trial
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -252,7 +252,7 @@ jobs:
             --skip-credential-checks \
             --jobs-dir "jobs/${CFG}_${TASK}" || true
           mkdir -p "artifact_out/heldout/${CFG}/${TASK}"
-          TRIAL_DIR=$(find "jobs/${CFG}_${TASK}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+          TRIAL_DIR=$(find "jobs/${CFG}_${TASK}" -mindepth 3 -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
           if [ -n "${TRIAL_DIR}" ]; then
             cp -f "${TRIAL_DIR}/result.json" "artifact_out/heldout/${CFG}/${TASK}/result.json" || true
             cp -f "${TRIAL_DIR}/config.json" "artifact_out/heldout/${CFG}/${TASK}/config.json" || true

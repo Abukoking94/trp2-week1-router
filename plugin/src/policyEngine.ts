@@ -93,6 +93,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
     tier: Tier;
     policyRule: string;
     explanation: string;
+    stayVsSwitchOverride?: ReturnType<typeof estimateStayVsSwitch>;
     floorEnforced?: boolean;
     stepUpTriggered?: boolean;
     stepDownTriggered?: boolean;
@@ -100,20 +101,22 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
     killSwitchActive?: boolean;
   }): RouteDecisionResult => {
     const candidatePrice = prices.models[opts.modelKey];
-    const stayVsSwitch = estimateStayVsSwitch({
-      currentModelKey,
-      currentPrice,
-      candidateModelKey: opts.modelKey,
-      candidatePrice,
-      prefixTokens: signals.estimatedPrefixTokens,
-      deltaTokens: signals.estimatedDeltaTokens,
-      expectedOutputTokens: signals.expectedOutputTokens,
-      cacheTracker,
-      amortizationTurns: policy.switching.amortization_turns,
-      thinkingDropPenaltyTokens: policy.switching.thinking_drop_penalty_tokens,
-      previousHadThinkingBlocks: signals.previousHadThinkingBlocks,
-      nowMs,
-    });
+    const stayVsSwitch =
+      opts.stayVsSwitchOverride ??
+      estimateStayVsSwitch({
+        currentModelKey,
+        currentPrice,
+        candidateModelKey: opts.modelKey,
+        candidatePrice,
+        prefixTokens: signals.estimatedPrefixTokens,
+        deltaTokens: signals.estimatedDeltaTokens,
+        expectedOutputTokens: signals.expectedOutputTokens,
+        cacheTracker,
+        amortizationTurns: policy.switching.amortization_turns,
+        thinkingDropPenaltyTokens: policy.switching.thinking_drop_penalty_tokens,
+        previousHadThinkingBlocks: signals.previousHadThinkingBlocks,
+        nowMs,
+      });
     const switched = Boolean(currentModelKey && currentModelKey !== opts.modelKey);
     return {
       selectedModelKey: opts.modelKey,
@@ -339,7 +342,8 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
         modelKey: currentModelKey,
         tier: currentTier,
         policyRule: "stay_warm_continuation_no_failure",
-        explanation: `Keeping ${currentModelKey} during warm tool continuation (no failure signals; cache preserved).`,
+        explanation: `Keeping ${currentModelKey} during warm tool continuation (no failure signals; cache preserved; stay=$${preSwitchEst.stayNextCallUsd.toFixed(5)} vs switch to ${candidateModelKey}=$${preSwitchEst.switchNextCallUsd.toFixed(5)}).`,
+        stayVsSwitchOverride: preSwitchEst,
         budgetCeilingHit,
       });
     }
@@ -348,6 +352,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
       tier: candidateTier,
       policyRule: `upgrade_${engineRecommendation.engine}_advice`,
       explanation: `Upgrading ${currentModelKey} -> ${candidateModelKey} on ${reason} turn: ${engineRecommendation.rationale}`,
+      stayVsSwitchOverride: preSwitchEst,
       budgetCeilingHit,
     });
   }
@@ -360,6 +365,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
         tier: currentTier,
         policyRule: "stay_step_down_disabled",
         explanation: `Staying on ${currentModelKey}: step-down is disabled by policy.`,
+        stayVsSwitchOverride: preSwitchEst,
         budgetCeilingHit,
       });
     }
@@ -370,6 +376,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
         tier: currentTier,
         policyRule: "stay_protected_path_blocks_step_down",
         explanation: `Blocked step-down to ${candidateModelKey}: protected path ${floorCheck.matchedRule?.pattern} requires >= ${requiredMinTier}.`,
+        stayVsSwitchOverride: preSwitchEst,
         floorEnforced: true,
         budgetCeilingHit,
       });
@@ -381,6 +388,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
         tier: currentTier,
         policyRule: "stay_warm_continuation_blocks_downswitch",
         explanation: `Blocked mid-turn down-switch to ${candidateModelKey}: cache is warm on ${currentModelKey} (stay=$${preSwitchEst.stayNextCallUsd.toFixed(5)} vs switch=$${preSwitchEst.switchNextCallUsd.toFixed(5)}).`,
+        stayVsSwitchOverride: preSwitchEst,
         budgetCeilingHit,
       });
     }
@@ -391,6 +399,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
         tier: currentTier,
         policyRule: "stay_warm_cache_blocks_step_down",
         explanation: `Blocked step-down to ${candidateModelKey}: ${currentModelKey} cache is warm (age=${preSwitchEst.cacheAgeSec}s, stay=$${preSwitchEst.stayNextCallUsd.toFixed(5)} vs switch=$${preSwitchEst.switchNextCallUsd.toFixed(5)}).`,
+        stayVsSwitchOverride: preSwitchEst,
         budgetCeilingHit,
       });
     }
@@ -401,6 +410,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
         tier: currentTier,
         policyRule: "stay_insufficient_clean_turns_for_step_down",
         explanation: `Staying on ${currentModelKey}: only ${signals.cleanTurnsSinceStepUp}/${policy.step_down_rules.clean_turns_before_step_down} clean turns since step-up.`,
+        stayVsSwitchOverride: preSwitchEst,
         budgetCeilingHit,
       });
     }
@@ -411,6 +421,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
         tier: currentTier,
         policyRule: "stay_insufficient_amortized_savings",
         explanation: `Blocked step-down to ${candidateModelKey}: amortized savings ${(preSwitchEst.savingsRatioAmortized * 100).toFixed(1)}% < ${(policy.switching.min_downswitch_savings_ratio * 100).toFixed(0)}% threshold.`,
+        stayVsSwitchOverride: preSwitchEst,
         budgetCeilingHit,
       });
     }
@@ -420,6 +431,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
       tier: candidateTier,
       policyRule: signals.compactedSinceLastCall ? "step_down_post_compaction_cold" : "step_down_cold_cache_verified",
       explanation: `Stepping down ${currentModelKey} -> ${candidateModelKey} on cold cache (${signals.cleanTurnsSinceStepUp} clean turns, amortized savings ${(preSwitchEst.savingsRatioAmortized * 100).toFixed(1)}%).`,
+      stayVsSwitchOverride: preSwitchEst,
       stepDownTriggered: true,
       budgetCeilingHit,
     });
@@ -431,6 +443,7 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
     tier: currentTier,
     policyRule: "stay_avoid_lateral_cache_miss",
     explanation: `Staying on ${currentModelKey} rather than switching laterally to ${candidateModelKey} (avoids cache miss).`,
+    stayVsSwitchOverride: preSwitchEst,
     budgetCeilingHit,
   });
 }

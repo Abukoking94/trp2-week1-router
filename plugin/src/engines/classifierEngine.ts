@@ -133,6 +133,13 @@ export class HostedClassifierEngine implements DecisionEngine {
       return {
         engine: this.name,
         recommendedTier: parsed.tier,
+        recommendedModel:
+          parsed.tier === "heavy"
+            ? "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+            : parsed.tier === "strong"
+              ? "google/gemini-3.5-flash"
+              : "google/gemini-3.5-flash-lite",
+        recommendedEffort: parsed.tier === "heavy" ? "high" : parsed.tier === "strong" ? "medium" : "off",
         confidence: parsed.confidence,
         rationale: `[${this.provider}/${this.model}] ${parsed.reason}`,
         classifierLatencyMs: latencyMs,
@@ -151,6 +158,8 @@ export class HostedClassifierEngine implements DecisionEngine {
       return {
         engine: this.name,
         recommendedTier: "strong",
+        recommendedModel: "google/gemini-3.5-flash",
+        recommendedEffort: "medium",
         confidence: 0.5,
         rationale: `Classifier unavailable (${(err as Error).message}); failing safe to strong tier.`,
         classifierLatencyMs: latencyMs,

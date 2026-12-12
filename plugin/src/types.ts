@@ -107,9 +107,13 @@ export interface SessionSignals {
   lastModelTier?: Tier;
 }
 
+export type ThinkingEffort = "off" | "low" | "medium" | "high";
+
 export interface EngineRecommendation {
   engine: EngineName;
   recommendedTier: Tier;
+  recommendedModel?: string;
+  recommendedEffort: ThinkingEffort;
   confidence: number; // 0..1
   rationale: string;
   features: Record<string, number | string | boolean>;
@@ -192,6 +196,8 @@ export interface DecisionRecord {
   engineInputSummary?: Record<string, number | string | boolean>;
   engineOutput?: {
     recommendedTier: Tier;
+    recommendedModel?: string;
+    recommendedEffort?: ThinkingEffort;
     confidence: number;
     rationale: string;
     classifierLatencyMs?: number;

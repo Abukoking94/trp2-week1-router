@@ -173,6 +173,7 @@ describe("Live Signals, Step-Up, Step-Down, Swappable Engines, Sub-tasks, Kill S
       engineRecommendation: {
         engine: "rules",
         recommendedTier: "cheap",
+        recommendedEffort: "off",
         confidence: 0.7,
         rationale: "Routine edit",
         features: {},
@@ -206,6 +207,7 @@ describe("Live Signals, Step-Up, Step-Down, Swappable Engines, Sub-tasks, Kill S
       engineRecommendation: {
         engine: "rules",
         recommendedTier: "cheap",
+        recommendedEffort: "off",
         confidence: 0.8,
         rationale: "Simple follow-up",
         features: {},
@@ -217,6 +219,9 @@ describe("Live Signals, Step-Up, Step-Down, Swappable Engines, Sub-tasks, Kill S
     });
     assert.equal(warmDecision.switched, false);
     assert.equal(warmDecision.policyRule, "stay_warm_cache_blocks_step_down");
+    // Verify pre-switch candidate comparison is preserved on blocked switches (not collapsed to sameModel!)
+    assert.equal(warmDecision.stayVsSwitch.candidateModelKey, "google/gemini-3.5-flash-lite");
+    assert.notEqual(warmDecision.stayVsSwitch.stayNextCallUsd, warmDecision.stayVsSwitch.switchNextCallUsd);
 
     // Compaction resets cache to cold -> step-down is now permitted and saves >= 15%
     tracker.markCompacted(t0 + 25_000);
@@ -234,6 +239,7 @@ describe("Live Signals, Step-Up, Step-Down, Swappable Engines, Sub-tasks, Kill S
       engineRecommendation: {
         engine: "rules",
         recommendedTier: "cheap",
+        recommendedEffort: "off",
         confidence: 0.8,
         rationale: "Simple follow-up after compaction",
         features: {},
@@ -317,7 +323,14 @@ describe("Live Signals, Step-Up, Step-Down, Swappable Engines, Sub-tasks, Kill S
       policy,
       prices,
       signals: snap,
-      engineRecommendation: { engine: "rules", recommendedTier: "cheap", confidence: 0.9, rationale: "test", features: {} },
+      engineRecommendation: {
+        engine: "rules",
+        recommendedTier: "cheap",
+        recommendedEffort: "off",
+        confidence: 0.9,
+        rationale: "test",
+        features: {},
+      },
       cacheTracker: new CacheTracker(),
       currentModelKey: "google/gemini-3.5-flash-lite",
       killSwitchMode: "off",

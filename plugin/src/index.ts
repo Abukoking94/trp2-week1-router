@@ -389,6 +389,8 @@ export default function copperlineRouterExtension(pi: ExtensionAPI): void {
         },
         engineOutput: {
           recommendedTier: advice.recommendedTier,
+          recommendedModel: advice.recommendedModel,
+          recommendedEffort: advice.recommendedEffort,
           confidence: advice.confidence,
           rationale: advice.rationale,
           classifierLatencyMs: advice.classifierLatencyMs,

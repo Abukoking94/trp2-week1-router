@@ -60,6 +60,11 @@ def _extract_reward(result_json: dict[str, Any], reward_txt: Path) -> float:
 def _cost_breakdown_for_trial(cfg: str, trial_dir: Path) -> dict[str, Any]:
     result_path = trial_dir / "result.json"
     result_data = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else {}
+    if result_path.exists() and "trial_name" not in result_data:
+        raise ValueError(
+            f"{result_path} is a Harbor job-level summary JSON, not a trial-level result.json! "
+            f"Ensure trial artifacts come from find -mindepth 3 -maxdepth 3."
+        )
     reward = _extract_reward(result_data, trial_dir / "reward.txt")
 
     decisions_rows = _read_jsonl(trial_dir / "copperline-decisions.jsonl")

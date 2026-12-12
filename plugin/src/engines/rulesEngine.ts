@@ -67,9 +67,20 @@ export class RulesDecisionEngine implements DecisionEngine {
       rationale = `Complexity score ${pComplex.toFixed(2)} < 0.65 (simpleTerms=${simpleMatches}, promptTok=${promptTokensEst}, failures=${signals.consecutiveToolFailures}) -> recommend cheap.`;
     }
 
+    const recommendedEffort =
+      recommendedTier === "heavy" ? "high" : recommendedTier === "strong" ? "medium" : "off";
+    const recommendedModel =
+      recommendedTier === "heavy"
+        ? "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+        : recommendedTier === "strong"
+          ? "google/gemini-3.5-flash"
+          : "google/gemini-3.5-flash-lite";
+
     return {
       engine: this.name,
       recommendedTier,
+      recommendedModel,
+      recommendedEffort,
       confidence: Number(Math.abs(pComplex - 0.5) * 2).valueOf(),
       rationale,
       features: {

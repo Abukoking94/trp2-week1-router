@@ -50,7 +50,7 @@ run_config() {
     local out_dir="runs/heldout/${cfg}/${task}"
     mkdir -p "${out_dir}"
     local trial_dir
-    trial_dir=$(find "${job_dir}" -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
+    trial_dir=$(find "${job_dir}" -mindepth 3 -maxdepth 3 -name "result.json" -printf "%h\n" | head -n 1 || true)
     if [[ -n "${trial_dir}" ]]; then
       cp -f "${trial_dir}/result.json" "${out_dir}/result.json" 2>/dev/null || true
       cp -f "${trial_dir}/config.json" "${out_dir}/config.json" 2>/dev/null || true
