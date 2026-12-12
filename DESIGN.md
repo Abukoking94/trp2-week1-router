@@ -73,10 +73,15 @@ We verified pinned **`@earendil-works/pi-coding-agent@1.8.0`** both **statically
 
 ---
 
-## 5. Cache-Aware Switching & Context Integrity (Requirements 3 & 5)
+## 5. Cache-Aware Switching, Numeric Break-Even Rule & Context Integrity (Requirements 3 & 5)
 
-- **Pre-switch `stayVsSwitch` (`plugin/src/estimator.ts`):** Prices staying on the warm current model (`sharedPrefix * cache_read + delta * input + expectedOut * output`) against switching to a cold candidate (`fullPrefix * cache_write + delta * input + (expectedOut + thinkingDropPenalty) * output`), both for the immediate next call and amortized over 3 turns.
-- **60k-token warm-cache paradox verified in unit tests (`plugin/test/estimator.test.ts`):** Reproduces the brief's exact numbers (`3,000` units staying warm vs. `15,000` units switching to a 4× cheaper model = 5× more expensive next call).
+- **Pre-switch `stayVsSwitch` (`plugin/src/estimator.ts`):** Prices staying on the warm current model (`sharedPrefix * cache_read + delta * input + expectedOut * output`) against switching to a cold candidate (`fullPrefix * cache_write + delta * input + (expectedOut + thinkingDropPenalty) * output`), both for the next call and amortized over `amortization_turns` (3).
+- **Explicit numeric break-even rule (`estimateStayVsSwitch` & `policyEngine.ts`):**
+  - `upfrontSwitchPenaltyUsd = switchNextCallUsd - stayNextCallUsd`
+  - `perTurnWarmSavingsUsd = staySubsequentWarmTurnUsd - switchSubsequentWarmTurnUsd`
+  - `breakEvenTurns = 1` if `upfrontSwitchPenaltyUsd <= 0` (cold cache); else `1 + ceil(upfrontSwitchPenaltyUsd / perTurnWarmSavingsUsd)` when `perTurnWarmSavingsUsd > 0`; else `null`.
+  - A down-switch is permitted only when `breakEvenTurns !== null && breakEvenTurns <= amortization_turns` (3) and amortized savings ≥ 15% (`stay_exceeds_break_even_turns` / `stay_insufficient_amortized_savings`).
+- **60k-token warm-cache paradox verified (`plugin/test/estimator.test.ts`):** Reproduces the brief's exact numbers (`3,000` units staying warm vs. `15,000` units switching cold = 5× dearer next call; `upfrontSwitchPenalty = 12,000` units, `perTurnWarmSavings = 1,500` units → **`breakEvenTurns = 9` turns**, vs. **`1` turn** after `session_compact` resets cache to cold).
 - **Context integrity guarantees:**
   1. `before_provider_request` is strictly **read-only** (computes a SHA-256 prefix hash and returns `undefined`; never alters system prompt or tool declarations).
   2. `session_compact` calls `cacheTracker.markCompacted()`, marking all per-model caches cold so post-compaction step-down is priced accurately.

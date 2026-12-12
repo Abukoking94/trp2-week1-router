@@ -33,15 +33,19 @@ The routing policy and the decision engine are strictly separated:
 
 ---
 
-## 3. Protected Paths (Hard Minimum Tiers)
+## 3. Protected Paths (Hard Minimum Tiers) & Human Override Exception
 
-Any task whose prompt or tool activity touches these paths enforces a **minimum tier of `strong`** (cannot be downgraded by any engine or prompt text):
+Any task whose prompt or tool activity touches these paths enforces a **minimum tier of `strong`** (`evaluateProtectedPathFloor()` in `plugin/src/signals.ts`, applied in `plugin/src/policyEngine.ts` **after** engine advice):
 
 - `payments/**` — PCI-scoped payment processing logic
 - `auth/**` — authentication, tokens, and session security
 - `ledger/**` — double-entry accounting invariants
 - `crypto/**` — cryptographic signing and key handling
 - `migrations/**` — database schema migrations
+
+**Why untrusted prompt text cannot bypass a floor, while an explicit human `/route pin` can:**
+- **Untrusted prompt text & engine advice:** Tickets, issues, and LLM outputs are untrusted inputs. Policy floors run *after* the decision engine and override any `cheap` recommendation on protected paths (`floorEnforced: true`).
+- **Explicit human-operator emergency exception (`/route pin <model>`):** Only an authenticated engineer typing `/route pin <provider/model>` interactively in their Pi session may intentionally override a path floor (for example, during a strong-tier provider outage or incident triage). This path (`kill_switch_manual_pin`) never fires from prompt text or engine output, sets `killSwitchActive: true`, displays a persistent warning banner (`route:PIN`), and logs an explicit `[HUMAN OVERRIDE]` audit note in `traces/*.jsonl`. By contrast, `/route off` (`kill_switch_off_pinned_A`) pins to `google/gemini-3.5-flash` (`strong`) and therefore **preserves** every `strong` path floor automatically.
 
 *(Regression guard for our Wednesday `policy-floor-silent-downgrade` incident.)*
 
@@ -62,12 +66,18 @@ Before switching from the currently warm model `M_curr` to a candidate model `M_
 
 1. **`stay_cost`**: If `M_curr` has a warm cache (time since last call `< ttl_min`, no compaction since last call, and prefix ≥ `min_cache_tokens`), the shared prefix is priced at `cache_read` and only the new delta tokens are priced at full `input`.
 2. **`switch_cost`**: Switching to `M_cand` loses `M_curr`'s warm prefix cache, so the **entire prefix** is re-billed at `M_cand`'s `cache_write` (or `input`) rate. If `M_curr` produced reasoning/thinking blocks that Pi drops on cross-model switch, an additional `2,000`-token re-derivation penalty is included.
-3. **Explicit No-Switch Rules (1-to-1 with `plugin/src/policyEngine.ts`):**
+3. **Numeric Break-Even Rule (`plugin/src/estimator.ts` & `plugin/src/policyEngine.ts`):**
+   - `upfrontSwitchPenaltyUsd = switchNextCallUsd - stayNextCallUsd`
+   - `perTurnWarmSavingsUsd = staySubsequentWarmTurnUsd - switchSubsequentWarmTurnUsd`
+   - `breakEvenTurns = 1` if `upfrontSwitchPenaltyUsd <= 0` (cold cache — pays off immediately); otherwise `1 + ceil(upfrontSwitchPenaltyUsd / perTurnWarmSavingsUsd)` when `perTurnWarmSavingsUsd > 0`, or `null` if the candidate never saves money per warm turn.
+   - A down-switch is **blocked** (`stay_exceeds_break_even_turns`) whenever `breakEvenTurns === null` or `breakEvenTurns > amortization_turns` (`3`), and also blocked (`stay_insufficient_amortized_savings`) unless 3-turn amortized savings are ≥ **15%**.
+4. **Explicit No-Switch Rules (1-to-1 with `plugin/src/policyEngine.ts`):**
    - `stay_same_model_keep_cache` / `stay_protected_path_floor`: Candidate matches current warm model -> stay.
    - `stay_warm_continuation_no_failure`: Engine suggests an upgrade during a warm tool `continuation` with no live failure signals -> stay to keep cache warm.
    - `stay_warm_continuation_blocks_downswitch`: Never switch down mid-turn (`reason === "continuation"`) when cache is warm.
    - `stay_warm_cache_blocks_step_down`: Never step down while current model's cache is warm (`require_cold_cache: true`).
    - `stay_insufficient_clean_turns_for_step_down`: Block step-down until ≥ `2` clean turns pass after a step-up.
+   - `stay_exceeds_break_even_turns`: Block step-down when numeric `breakEvenTurns` exceeds `amortization_turns` (`3`) or is `null`.
    - `stay_insufficient_amortized_savings`: Block step-down unless amortized savings over `3` turns are ≥ **15%**.
    - `stay_avoid_lateral_cache_miss`: Never switch laterally between two models in the same tier while warm (except on `retry_floor_preserving_fallback` after a provider error).
    - `stay_max_switches_cap`: Stop engine-only switches once `max_switches_per_task` (`4`) is reached.

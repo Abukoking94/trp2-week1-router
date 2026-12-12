@@ -39,9 +39,13 @@
    - **Evidence:** [`plugin/test/estimator.test.ts`](plugin/test/estimator.test.ts) (verified in unit tests), [`traces/`](traces/) (`compactions: 0` across all 5 held-out runs).
    - **Gap:** Because held-out sessions stopped at ≤ 18 turns under free-tier 429 caps, Pi never hit its context-window compaction threshold in a held-out run, and `effort_breaks_cache` was not exercised independently of model switches in live held-out traces.
 
-7. **Blocked-switch `stayVsSwitch` bug existed when the 5 held-out `Best` traces were captured.**
-   - **Evidence:** [`traces/`](traces/) (recorded at commit `1f7a852`) vs. fix in [`plugin/src/policyEngine.ts`](plugin/src/policyEngine.ts) (commit `b695ddb`, locked by [`plugin/test/policyAndScenarios.test.ts`](plugin/test/policyAndScenarios.test.ts)).
-   - **Gap:** In the 5 committed `traces/*.jsonl` files (specifically `stay_warm_continuation_no_failure` turns), `stayVsSwitch` had been recomputed against `currentModelKey`, producing `stayNextCallUsd == switchNextCallUsd`. We fixed `policyEngine.ts` to preserve `preSwitchEst` against `candidateModelKey` and intentionally did **not** re-run held-out `Best` after fixing code to avoid tuning/re-running on held-out tasks.
+7. **Blocked-switch `stayVsSwitch` and numeric `breakEvenTurns` upgrades landed after the 5 held-out `Best` traces were captured.**
+   - **Evidence:** [`traces/`](traces/) (recorded at commit `1f7a852`) vs. fixes in [`plugin/src/estimator.ts`](plugin/src/estimator.ts) & [`plugin/src/policyEngine.ts`](plugin/src/policyEngine.ts) (locked by [`plugin/test/estimator.test.ts`](plugin/test/estimator.test.ts) & [`plugin/test/policyAndScenarios.test.ts`](plugin/test/policyAndScenarios.test.ts)).
+   - **Gap:** In the 5 committed `traces/*.jsonl` files (specifically `stay_warm_continuation_no_failure` turns), `stayVsSwitch` had been recomputed against `currentModelKey` (`stayNextCallUsd == switchNextCallUsd`), and the explicit numeric `breakEvenTurns` field was added afterward. We intentionally did **not** re-run held-out `Best` after these post-audit code refinements to avoid tuning/re-running on `HELDOUT.md`.
+
+12. **Filename drift between frozen Wednesday `PREDICTIONS.md` and final implemented paths.**
+   - **Evidence:** [`PREDICTIONS.md`](PREDICTIONS.md) (frozen `2026-12-09`) vs. [`FAILURES.md`](FAILURES.md) Artifact-Path Reconciliation table.
+   - **Gap:** `PREDICTIONS.md` (which must not be edited after Wednesday 20:00 UTC) referenced the planned filename `policy_loader.ts`; in the implemented repository, that fail-closed loader is [`plugin/src/config.ts`](plugin/src/config.ts) (`loadAndValidatePolicy`). All other referenced artifacts exist at [`policy/policy.yaml`](policy/policy.yaml), [`models/models.json`](models/models.json), [`prices/prices.yaml`](prices/prices.yaml), and [`interim/observations/live_run_2026-12-09.json`](interim/observations/live_run_2026-12-09.json).
 
 ---
 

@@ -109,6 +109,11 @@ export function estimateStayVsSwitch(input: StayVsSwitchInput): StayVsSwitchEsti
       thinkingDropPenaltyTokens: 0,
       stayNextCallUsd: initialCost,
       switchNextCallUsd: initialCost,
+      staySubsequentWarmTurnUsd: initialCost,
+      switchSubsequentWarmTurnUsd: initialCost,
+      upfrontSwitchPenaltyUsd: 0,
+      perTurnWarmSavingsUsd: 0,
+      breakEvenTurns: 1,
       stayAmortizedUsd: initialCost * amortizationTurns,
       switchAmortizedUsd: initialCost * amortizationTurns,
       amortizationTurns,
@@ -148,6 +153,11 @@ export function estimateStayVsSwitch(input: StayVsSwitchInput): StayVsSwitchEsti
       thinkingDropPenaltyTokens: 0,
       stayNextCallUsd,
       switchNextCallUsd: stayNextCallUsd,
+      staySubsequentWarmTurnUsd: subsequentStayTurn,
+      switchSubsequentWarmTurnUsd: subsequentStayTurn,
+      upfrontSwitchPenaltyUsd: 0,
+      perTurnWarmSavingsUsd: 0,
+      breakEvenTurns: null,
       stayAmortizedUsd: total,
       switchAmortizedUsd: total,
       amortizationTurns,
@@ -184,6 +194,21 @@ export function estimateStayVsSwitch(input: StayVsSwitchInput): StayVsSwitchEsti
     tokensToUsd(deltaTokens, input.candidatePrice.input) +
     tokensToUsd(expectedOutputTokens, input.candidatePrice.output);
 
+  // Explicit numeric break-even rule:
+  //   upfrontSwitchPenaltyUsd = switchNextCallUsd - stayNextCallUsd
+  //   perTurnWarmSavingsUsd   = staySubsequentTurnUsd - switchSubsequentTurnUsd
+  //   breakEvenTurns = 1 if upfrontSwitchPenaltyUsd <= 0 (e.g. cold cache),
+  //                    1 + ceil(upfrontSwitchPenaltyUsd / perTurnWarmSavingsUsd) if perTurnWarmSavingsUsd > 0,
+  //                    null otherwise (switch never breaks even).
+  const upfrontSwitchPenaltyUsd = switchFirstTurnUsd - stayNextCallUsd;
+  const perTurnWarmSavingsUsd = staySubsequentTurnUsd - switchSubsequentTurnUsd;
+  const breakEvenTurns =
+    upfrontSwitchPenaltyUsd <= 0
+      ? 1
+      : perTurnWarmSavingsUsd > 0
+        ? 1 + Math.ceil(upfrontSwitchPenaltyUsd / perTurnWarmSavingsUsd)
+        : null;
+
   const stayAmortizedUsd = stayNextCallUsd + Math.max(0, amortizationTurns - 1) * staySubsequentTurnUsd;
   const switchAmortizedUsd = switchFirstTurnUsd + Math.max(0, amortizationTurns - 1) * switchSubsequentTurnUsd;
   const savingsRatioAmortized = stayAmortizedUsd > 0 ? (stayAmortizedUsd - switchAmortizedUsd) / stayAmortizedUsd : 0;
@@ -199,11 +224,19 @@ export function estimateStayVsSwitch(input: StayVsSwitchInput): StayVsSwitchEsti
     thinkingDropPenaltyTokens: thinkingPenalty,
     stayNextCallUsd,
     switchNextCallUsd: switchFirstTurnUsd,
+    staySubsequentWarmTurnUsd: staySubsequentTurnUsd,
+    switchSubsequentWarmTurnUsd: switchSubsequentTurnUsd,
+    upfrontSwitchPenaltyUsd,
+    perTurnWarmSavingsUsd,
+    breakEvenTurns,
     stayAmortizedUsd,
     switchAmortizedUsd,
     amortizationTurns,
     savingsRatioAmortized,
-    recommendation: switchAmortizedUsd < stayAmortizedUsd ? "switch" : "stay",
+    recommendation:
+      breakEvenTurns !== null && breakEvenTurns <= amortizationTurns && switchAmortizedUsd < stayAmortizedUsd
+        ? "switch"
+        : "stay",
   };
 }
 

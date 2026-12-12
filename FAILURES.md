@@ -11,8 +11,18 @@
 | :--- | :---: | :---: | :---: | :--- |
 | `policy-floor-silent-downgrade` | 0.20 | **0** (Did not occur) | `0.0400` | Fail-closed YAML validator (`loadAndValidatePolicy`) and `evaluateProtectedPathFloor` prevented all silent downgrades across tuning, all 5 held-out `Best` runs, and 16/16 unit tests. |
 | `provider-usage-schema-drift` | 0.80 | **1** (Occurred) | `0.0400` | Observed live in tuning run [`runs/tuning/BerriAI__litellm-14715/copperline-decisions.jsonl`](runs/tuning/BerriAI__litellm-14715/copperline-decisions.jsonl): turns 1, 2, 3, 4, and 6 on `google/gemini-3.5-flash` reported `cacheRead: 0` on repeated warm prefixes (`> 1,024` tokens), triggering our `usageSchemaWarning` detector, before reporting `cacheRead: 12,727` on turn 5; Pi also emitted `totalFromProvider: false` while free tiers billed `$0.00`. |
-| `gateway-dropped-model-routes` | 0.60 | **0** (Did not occur) | `0.3600` | Zero HTTP `404`/`403` missing-route errors occurred during Harbor runs because we pre-validated every model alias in `models/models.json` after Wednesday's live probes eliminated retired `gemini-2.5-flash` (404) and region-blocked `muse-ember-1.1:free` (403). *(However, transient HTTP 503/429 provider errors did occur—logged below.)* |
+| `gateway-dropped-model-routes` | 0.60 | **0** (Did not occur) | `0.3600` | Zero HTTP `404`/`403` missing-route errors occurred during Harbor runs (`runs/heldout/`, `runs/tuning/BerriAI__litellm-14715/`) because every model alias in [`models/models.json`](models/models.json) and [`prices/prices.yaml`](prices/prices.yaml) was pre-verified after the 9 December 2026 live probe recorded in [`interim/observations/live_run_2026-12-09.json`](interim/observations/live_run_2026-12-09.json) eliminated retired `gemini-2.5-flash` (404) and region-blocked `muse-ember-1.1:free` (403). *(However, transient HTTP 503/429 provider errors did occur—logged below.)* |
 | **Overall Brier Score** | — | — | **0.1467** | $(0.0400 + 0.0400 + 0.3600) / 3 = \mathbf{0.1467}$ (well calibrated vs. `0.2500` naive baseline). |
+
+### Artifact-Path Reconciliation for Frozen `PREDICTIONS.md`
+Because [`PREDICTIONS.md`](PREDICTIONS.md) was committed and frozen on Wednesday 9 December 2026 (prior to plugin implementation), its pre-implementation rationales used planned/shortened names. Every cited artifact maps to an existing committed file in this repository:
+
+| Reference in Frozen `PREDICTIONS.md` | Exact Committed File in This Repository |
+| :--- | :--- |
+| `policy.yaml` | [`policy/policy.yaml`](policy/policy.yaml) |
+| `policy_loader.ts` *(planned name)* | [`plugin/src/config.ts`](plugin/src/config.ts) (`loadAndValidatePolicy`) & [`plugin/test/policyAndScenarios.test.ts`](plugin/test/policyAndScenarios.test.ts) |
+| `live_run_2026-12-09.json` / live probes | [`interim/observations/live_run_2026-12-09.json`](interim/observations/live_run_2026-12-09.json) |
+| Pi model catalog / route aliases | [`models/models.json`](models/models.json) & [`prices/prices.yaml`](prices/prices.yaml) |
 
 ---
 

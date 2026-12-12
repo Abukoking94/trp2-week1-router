@@ -151,12 +151,16 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
   }
   if (input.killSwitchMode === "pin" && input.pinnedModelKey && prices.models[input.pinnedModelKey]) {
     const pinnedPrice = prices.models[input.pinnedModelKey];
-    // Even manual pin warns or enforces floor if user pins below protected path? Manual kill switch is engineer override.
+    const bypassesFloor = compareTiers(pinnedPrice.tier, requiredMinTier) < 0;
+    const overrideNote = bypassesFloor
+      ? ` [HUMAN OVERRIDE: explicitly bypasses protected-path floor ${floorCheck.matchedRule?.pattern} (${requiredMinTier}); untrusted prompt text can never trigger this path]`
+      : "";
     return buildResult({
       modelKey: input.pinnedModelKey,
       tier: pinnedPrice.tier,
       policyRule: "kill_switch_manual_pin",
-      explanation: `Engineer override (/route pin): pinned to ${input.pinnedModelKey}.`,
+      explanation: `Engineer manual override (/route pin): pinned to ${input.pinnedModelKey}.${overrideNote}`,
+      floorEnforced: false,
       killSwitchActive: true,
     });
   }
@@ -415,12 +419,26 @@ export function evaluatePolicyDecision(input: PolicyDecisionInput): RouteDecisio
       });
     }
 
+    if (
+      preSwitchEst.breakEvenTurns === null ||
+      preSwitchEst.breakEvenTurns > policy.switching.amortization_turns
+    ) {
+      return buildResult({
+        modelKey: currentModelKey,
+        tier: currentTier,
+        policyRule: "stay_exceeds_break_even_turns",
+        explanation: `Blocked step-down to ${candidateModelKey}: breakEvenTurns=${preSwitchEst.breakEvenTurns ?? "never"} exceeds amortization horizon (${policy.switching.amortization_turns} turns; stay=$${preSwitchEst.stayNextCallUsd.toFixed(5)} vs switch=$${preSwitchEst.switchNextCallUsd.toFixed(5)}).`,
+        stayVsSwitchOverride: preSwitchEst,
+        budgetCeilingHit,
+      });
+    }
+
     if (preSwitchEst.savingsRatioAmortized < policy.switching.min_downswitch_savings_ratio) {
       return buildResult({
         modelKey: currentModelKey,
         tier: currentTier,
         policyRule: "stay_insufficient_amortized_savings",
-        explanation: `Blocked step-down to ${candidateModelKey}: amortized savings ${(preSwitchEst.savingsRatioAmortized * 100).toFixed(1)}% < ${(policy.switching.min_downswitch_savings_ratio * 100).toFixed(0)}% threshold.`,
+        explanation: `Blocked step-down to ${candidateModelKey}: amortized savings ${(preSwitchEst.savingsRatioAmortized * 100).toFixed(1)}% < ${(policy.switching.min_downswitch_savings_ratio * 100).toFixed(0)}% threshold (breakEvenTurns=${preSwitchEst.breakEvenTurns}).`,
         stayVsSwitchOverride: preSwitchEst,
         budgetCeilingHit,
       });

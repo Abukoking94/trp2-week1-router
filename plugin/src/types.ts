@@ -137,6 +137,12 @@ export interface StayVsSwitchEstimate {
   thinkingDropPenaltyTokens: number;
   stayNextCallUsd: number;
   switchNextCallUsd: number;
+  staySubsequentWarmTurnUsd: number;
+  switchSubsequentWarmTurnUsd: number;
+  upfrontSwitchPenaltyUsd: number;
+  perTurnWarmSavingsUsd: number;
+  /** Exact total turns (including the switch turn) required for switching to break even; null if never cheaper per warm turn. */
+  breakEvenTurns: number | null;
   stayAmortizedUsd: number;
   switchAmortizedUsd: number;
   amortizationTurns: number;

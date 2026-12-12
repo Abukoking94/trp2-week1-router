@@ -74,6 +74,23 @@ describe("Interim Scenario 1 Regression Guard: Fail-Closed Policy & Protected Pa
     assert.equal(decision.tier, "strong");
     assert.equal(decision.floorEnforced, true);
     assert.equal(decision.selectedModelKey, "google/gemini-3.5-flash");
+
+    // Explicit human operator override (/route pin) is distinct from untrusted prompt text:
+    // it is explicitly audited with HUMAN OVERRIDE and kill_switch_manual_pin.
+    const manualPin = evaluatePolicyDecision({
+      reason: "user",
+      policy,
+      prices,
+      signals,
+      engineRecommendation: { ...advice, recommendedTier: "cheap" },
+      cacheTracker: new CacheTracker(),
+      currentModelKey: null,
+      killSwitchMode: "pin",
+      pinnedModelKey: "google/gemini-3.5-flash-lite",
+    });
+    assert.equal(manualPin.policyRule, "kill_switch_manual_pin");
+    assert.equal(manualPin.killSwitchActive, true);
+    assert.ok(manualPin.explanation.includes("HUMAN OVERRIDE"));
   });
 });
 

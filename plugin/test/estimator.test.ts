@@ -69,6 +69,12 @@ describe("Cache-aware pre-switch cost estimator (stayVsSwitch)", () => {
     assert.ok(Math.abs(est.stayNextCallUsd - 0.003) < 1e-9, `expected 0.003 got ${est.stayNextCallUsd}`);
     assert.ok(Math.abs(est.switchNextCallUsd - 0.015) < 1e-9, `expected 0.015 got ${est.switchNextCallUsd}`);
     assert.ok(Math.abs(est.switchNextCallUsd / est.stayNextCallUsd - 5.0) < 1e-9);
+    // Explicit numeric break-even check:
+    // upfront penalty = $0.015 - $0.003 = $0.012; warm turn savings = $0.003 - $0.0015 = $0.0015
+    // breakEvenTurns = 1 + ceil(0.012 / 0.0015) = 9 turns!
+    assert.ok(Math.abs(est.upfrontSwitchPenaltyUsd - 0.012) < 1e-9);
+    assert.ok(Math.abs(est.perTurnWarmSavingsUsd - 0.0015) < 1e-9);
+    assert.equal(est.breakEvenTurns, 9);
     assert.equal(est.recommendation, "stay");
   });
 
@@ -81,7 +87,7 @@ describe("Cache-aware pre-switch cost estimator (stayVsSwitch)", () => {
     tracker.markCompacted(t0 + 20_000);
     assert.equal(tracker.isWarm("mock/strong", 60_000, BRIEF_STRONG, t0 + 25_000).warm, false);
 
-    // Once cold after compaction, switching to cheap is strictly cheaper on the next call!
+    // Once cold after compaction, switching to cheap breaks even immediately (breakEvenTurns === 1)!
     const est = estimateStayVsSwitch({
       currentModelKey: "mock/strong",
       currentPrice: BRIEF_STRONG,
@@ -98,6 +104,7 @@ describe("Cache-aware pre-switch cost estimator (stayVsSwitch)", () => {
     });
     assert.equal(est.cacheWarm, false);
     assert.ok(est.switchNextCallUsd < est.stayNextCallUsd);
+    assert.equal(est.breakEvenTurns, 1);
     assert.equal(est.recommendation, "switch");
   });
 
