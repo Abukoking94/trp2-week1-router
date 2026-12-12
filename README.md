@@ -1,6 +1,6 @@
 # TRP2 Week 1: Copperline Pi Model Router (`week1-router`)
 
-Cache-aware, policy-governed model-routing plugin for the Pi coding agent (`@earendil-works/pi-coding-agent@1.8.0`), built for Copperline's agent platform and evaluated through Harbor on SWE-rebench using 100% free-tier APIs (Google Gemini Free Tier + OpenRouter `:free`).
+Cache-aware, policy-governed model-routing plugin for the Pi coding agent (`@earendil-works/pi-coding-agent@1.8.0`), built for Copperline's agent platform and evaluated through pinned **`harbor==0.28.0`** (`eval/copperline_pi_agent.py:CopperlinePiAgent`) on SWE-rebench using 100% free-tier APIs (Google Gemini Free Tier + OpenRouter `:free`).
 
 ## Repository Layout
 

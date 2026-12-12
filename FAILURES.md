@@ -43,6 +43,12 @@
 - **Root cause:** Google Gemini's **implicit** prompt caching is best-effort and non-deterministic on short/changing tool-result prefixes compared to explicit cache handles.
 - **What we learned:** Pre-switch cost estimators should track an **exponential moving average of observed cache hit ratio per model** rather than assuming 100% deterministic implicit cache hits whenever `age < ttl_min`.
 
-### Failure 5 — Harbor Container Setup Error (`A/sigma67__ytmusicapi-909_interface`) & Early Baseline Exits (`copier-org__copier-2646`)
-- **Where observed:** `runs/heldout/A/sigma67__ytmusicapi-909_interface/result.json` (`RuntimeError: Docker compose command failed`), and `runs/heldout/{A,B}/copier-org__copier-2646/` (`0` assistant calls).
-- **Root cause:** Transient Docker compose startup failure on the GitHub Actions runner for one baseline trial, and immediate free-tier rejection/exit on the `copier-org__copier-2646` baseline trials. Reported honestly without omission in `RESULTS.md`.
+### Failure 5 — Evaluation Harness Trial-Extraction Bug & Blocked-Switch Telemetry Bug (Caught & Fixed During Audit)
+- **Where observed:** Pre-submission audit of `runs/heldout/{A,B}/copier-org__copier-2646/result.json` and `plugin/src/policyEngine.ts`.
+- **Symptoms:**
+  1. Our initial GitHub Actions artifact collector used `find -maxdepth 3 -name "result.json" | head -n 1`, which grabbed Harbor's **job-level** summary `result.json` instead of the **trial-level** `result.json` on two baseline trials (`A/copier` and `B/copier`), while `A/sigma67` initially hit a transient Docker compose startup error.
+  2. In `plugin/src/policyEngine.ts`, blocked-switch decisions initially recomputed `stayVsSwitch` against `currentModelKey` instead of `candidateModelKey`, collapsing `stayNextCallUsd == switchNextCallUsd` in logs.
+- **Root cause & fix:**
+  1. Changed the workflow and `eval/run_heldout.sh` to `find -mindepth 3 -maxdepth 3`, added a strict `"trial_name" in result_data` assertion in `eval/checks/aggregate_results.py`, and re-ran those 3 baseline trials so **15/15** committed files under `runs/heldout/` are valid trial-level JSONs with `pi-events.jsonl`, `reward.txt`, and `exception_info: null`.
+  2. Fixed `policyEngine.ts` to preserve `preSwitchEst` on all blocked-switch decisions and locked it with a unit test in `plugin/test/policyAndScenarios.test.ts`.
+

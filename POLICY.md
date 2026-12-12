@@ -14,6 +14,7 @@ The routing policy and the decision engine are strictly separated:
 - **The Decision Engine** (swappable: `rules` or `classifier`) inspects the prompt and live session signals and emits **advice** (`recommended_tier`, `confidence`, `reason`).
 - **The Policy Layer** (`policy/policy.yaml`) is the **authority**. It validates every recommendation against allowed models, path floors, cost ceilings, cache-warmth rules, and step-up/step-down rules.
 - **No prompt-driven floor bypass:** Nothing written inside an issue description, ticket comment, or user prompt can push a request below a protected path's minimum tier.
+- **Cost-inflation bound:** Because task text can still attempt to push routine work *up* to a pricier tier (denial-of-wallet), escalation is bounded by `budgets.per_task_reference_usd_ceiling` (`$0.75`), `budgets.max_switches_per_task` (`4`), and warm-continuation stickiness.
 
 ---
 
